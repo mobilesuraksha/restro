@@ -249,6 +249,9 @@
             if (!activeCallFound) {
                 resetBigScreen();
             }
+        }, (error) => {
+            console.error("TV Firestore listener failed:", error);
+            document.getElementById('bigName').innerText = `Database connection error: ${error.code || 'check Firestore rules'}`;
         });
 
         // --- SCREEN UPDATE FUNCTIONS ---

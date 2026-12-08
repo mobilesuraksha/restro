@@ -1,1 +1,36 @@
-# restro
+# Ram Kishan's Restaurant Queue System
+
+## Files
+- `index.html` — portal and customer QR code
+- `entry.html` — guest/token registration
+- `admin.html` — manager dashboard, queue and table management
+- `mobile.html` — customer status lookup
+- `tv.html` — live TV queue display
+- `sw.js` — PWA service worker
+
+## Deploy
+Upload **all files in this folder together** to the same GitHub Pages root (or the same hosting folder). Open `index.html`. Do not move individual HTML files into separate folders.
+
+## Required Firebase setup
+The pages are connected to the Firebase project configured in each HTML file and use Cloud Firestore collections:
+- `guests`
+- `tables`
+
+The app code cannot change Firebase Console security rules. If Firestore is still in locked/production mode, the admin, registration and customer lookup pages will show `permission-denied` and cannot read/write data.
+
+In Firebase Console, open **Firestore Database → Rules** and configure rules that match your intended authentication and access model. Do not use unrestricted public read/write rules for a live restaurant: anyone could read customer phone numbers, change queue statuses, or delete bookings. This version does not implement Firebase Authentication, so its client-side PIN (`12345`) is only a screen lock and is not secure authorization. Before live use, add Firebase Authentication and server-enforced rules (or a trusted backend).
+
+## First-time setup
+1. Create the Firestore database in the same Firebase project.
+2. Add tables from **Admin → Floor Plan → Add New Table**. A guest can only be assigned when at least one free table exists.
+3. Test a booking from `entry.html`, confirm it appears in Admin, then check the phone number from `mobile.html`.
+4. Open `tv.html` and tap **Click to Start Display** once to enable spoken announcements.
+
+## Troubleshooting
+- `permission-denied`: Firestore Rules are blocking the operation. Fix the rules/authentication in Firebase Console.
+- `unavailable` / network error: check internet, Firebase project status and browser console.
+- No tables available: add tables in Admin → Floor Plan and ensure they are free.
+- GitHub Pages: wait for deployment to finish, then hard-refresh the site. The service worker cache version is bumped to `rk-system-v3`.
+
+## Admin screen lock
+The current demo PIN is `12345` in `admin.html`. It is visible in browser source and must not be treated as real security.

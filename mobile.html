@@ -142,7 +142,7 @@
 
         // --- PWA INSTALLATION LOGIC ---
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js');
+            navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker unavailable:', err));
         }
 
         let deferredPrompt;
@@ -168,10 +168,10 @@
 
         // --- SEARCH & TRACKING LOGIC ---
         document.getElementById('btnSearch').addEventListener('click', () => {
-            const phoneInput = document.getElementById('userPhone').value.trim();
+            const phoneInput = document.getElementById('userPhone').value.replace(/\D/g, '').trim();
             const btn = document.getElementById('btnSearch');
 
-            if (!phoneInput) {
+            if (phoneInput.length !== 10) {
                 alert("Please enter a valid mobile number.");
                 return;
             }
@@ -201,10 +201,11 @@
                 updateUI(data);
 
             }, (error) => {
-                console.error("Error:", error);
-                alert("Connection failed. Check internet.");
+                console.error("Customer status lookup failed:", error);
+                alert(`Could not load status (${error.code || 'connection error'}). Please check internet or ask reception.`);
                 btn.innerHTML = 'Try Again';
                 btn.disabled = false;
+                btn.classList.remove('opacity-75');
             });
         });
 

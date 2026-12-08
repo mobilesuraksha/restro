@@ -163,7 +163,7 @@
         const db = getFirestore(app);
 
         // --- PWA LOGIC (Optional if you want to install this on tablet) ---
-        if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker unavailable:', err));
 
         // --- UI LOGIC ---
         window.updatePax = (change) => {
@@ -185,7 +185,7 @@
         // --- SUBMIT LOGIC ---
         document.getElementById('btnJoin').addEventListener('click', async () => {
             const name = document.getElementById('cName').value.trim();
-            const phone = document.getElementById('cPhone').value.trim();
+            const phone = document.getElementById('cPhone').value.replace(/\D/g, '').trim();
             const pax = document.getElementById('cPax').value;
             const area = document.getElementById('cArea').value;
             const food = document.getElementById('cFood').value;
@@ -194,7 +194,7 @@
 
             // Validate
             if (!name) return showToast('Please enter your name', 'warning');
-            if (!phone || phone.length < 10) return showToast('Enter valid mobile number', 'warning');
+            if (!phone || phone.length !== 10) return showToast('Enter a valid 10-digit mobile number', 'warning');
 
             // Loading State
             const btn = document.getElementById('btnJoin');
@@ -240,7 +240,7 @@
 
             } catch (error) {
                 console.error(error);
-                showToast('Connection failed', 'error');
+                showToast(`Could not save booking (${error.code || 'connection error'}). Check Firestore rules and internet.`, 'error');
                 btn.innerHTML = originalText;
                 btn.disabled = false;
                 btn.classList.remove('opacity-80');
