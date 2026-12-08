@@ -148,9 +148,8 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
-        import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
+        import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
-        // CONFIG (Your Provided Keys)
         const firebaseConfig = {
   apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ",
   authDomain: "restaurant-waiting.firebaseapp.com",
@@ -160,18 +159,15 @@
   appId: "1:119262626333:web:e51d2685a1b0918b103cf4",
   measurementId: "G-6HZFX3BW0J"
 };
-
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
-        const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: 'select_account' });
-        await getRedirectResult(auth).catch(console.error);
-        if (!auth.currentUser) { await signInWithRedirect(auth, provider); throw new Error('Redirecting to Google login'); }
-        const signedInUser = auth.currentUser;
+        await setPersistence(auth, browserLocalPersistence);
+        const signedInUser = await new Promise(resolve => onAuthStateChanged(auth, resolve, () => resolve(null)));
+        if (!signedInUser) { window.location.replace('mobile.html?next=booking'); throw new Error('Redirecting to customer login'); }
         const loginNote = document.createElement('div');
         loginNote.className = 'mx-8 mt-4 p-3 rounded-xl bg-green-50 text-green-800 text-xs font-bold';
-        loginNote.textContent = `Google account: ${signedInUser.email} — mobile number is required`;
+        loginNote.textContent = `Signed in: ${signedInUser.email} · Mobile number is required`;
         document.querySelector('.glass-card').insertBefore(loginNote, document.querySelector('.glass-card').children[1]);
 
         // --- PWA LOGIC (Optional if you want to install this on tablet) ---

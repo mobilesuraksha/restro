@@ -34,6 +34,15 @@
     </style>
 </head>
 <body class="flex flex-col items-center justify-center min-h-screen p-4 pb-20">
+    <div id="customerLogin" class="fixed inset-0 z-[500] bg-gradient-to-br from-orange-50 to-amber-100 flex items-center justify-center p-5">
+      <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center">
+        <div class="text-5xl mb-4">🍽️</div><h1 class="text-2xl font-black text-slate-900">Ram Kishan's</h1>
+        <p class="text-slate-500 text-sm mt-2 mb-6">Continue securely with your Google account</p>
+        <button id="googleLoginBtn" class="w-full rounded-xl bg-slate-900 text-white py-4 font-bold"><i class="fab fa-google mr-2"></i> Continue with Google</button>
+        <p id="customerLoginError" class="text-red-600 text-xs mt-4"></p>
+        <p class="text-xs text-slate-400 mt-4">One-time sign-in on this device. Your session will be saved.</p>
+      </div>
+    </div>
 
     <div id="installContainer" class="hidden fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 w-full max-w-xs px-4">
         <button id="btnInstall" class="w-full bg-slate-900 text-white py-3 rounded-full font-bold shadow-2xl flex items-center justify-center gap-2 border border-slate-700 animate-bounce">
@@ -126,9 +135,9 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
-        import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
-        // FIREBASE CONFIG
+        // Firebase configuration
         const firebaseConfig = {
   apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ",
   authDomain: "restaurant-waiting.firebaseapp.com",
@@ -138,19 +147,31 @@
   appId: "1:119262626333:web:e51d2685a1b0918b103cf4",
   measurementId: "G-6HZFX3BW0J"
 };
-
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        await setPersistence(auth, browserLocalPersistence);
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-        await getRedirectResult(auth).catch(console.error);
-        if (!auth.currentUser) { await signInWithRedirect(auth, provider); throw new Error('Redirecting to Google login'); }
-        const signedInUser = auth.currentUser;
-        const authNote = document.createElement('p');
-        authNote.className = 'text-center text-xs text-green-700 font-bold mt-3';
-        authNote.textContent = `Logged in: ${signedInUser.email}`;
-        document.querySelector('#searchCard .p-8').appendChild(authNote);
+        const loginLayer = document.getElementById('customerLogin');
+        const loginButton = document.getElementById('googleLoginBtn');
+        let popupStarted = false;
+        loginButton.addEventListener('click', async () => {
+          if (popupStarted) return;
+          popupStarted = true; loginButton.disabled = true; loginButton.textContent = 'Opening Google…';
+          try { await signInWithPopup(auth, provider); }
+          catch (e) { document.getElementById('customerLoginError').textContent = e.message; popupStarted = false; loginButton.disabled = false; loginButton.innerHTML = '<i class="fab fa-google mr-2"></i> Continue with Google'; }
+        });
+        const signedInUser = await new Promise((resolve) => {
+          onAuthStateChanged(auth, user => {
+            if (user) { loginLayer.classList.add('hidden'); resolve(user); }
+            else { loginLayer.classList.remove('hidden'); }
+          }, error => { document.getElementById('customerLoginError').textContent = error.message; });
+        });
+        const nav = document.createElement('div');
+        nav.className = 'w-full max-w-md flex gap-2 mb-4';
+        nav.innerHTML = `<a href="entry.html" class="flex-1 text-center bg-orange-600 text-white rounded-xl p-3 font-bold">Book Token</a><span class="flex-1 text-center bg-green-100 text-green-800 rounded-xl p-3 font-bold">Track Booking</span>`;
+        document.body.insertBefore(nav, document.body.firstChild);
 
         // --- PWA INSTALLATION LOGIC ---
         if ('serviceWorker' in navigator) {

@@ -42,6 +42,14 @@
     </style>
 </head>
 <body class="h-screen flex flex-col relative">
+    <div id="tvLogin" class="fixed inset-0 z-[999] bg-slate-950 flex items-center justify-center p-6">
+      <div class="bg-white text-slate-900 rounded-3xl p-8 w-full max-w-sm text-center shadow-2xl">
+        <div class="text-4xl mb-3">🔐</div><h2 class="text-2xl font-black">TV Admin Login</h2>
+        <p class="text-sm text-slate-500 my-4">Sign in with the authorized restaurant Gmail</p>
+        <button id="tvGoogleLogin" class="w-full bg-orange-600 text-white rounded-xl py-4 font-bold"><i class="fab fa-google mr-2"></i> Sign in with Google</button>
+        <p id="tvLoginError" class="text-red-600 text-xs mt-3"></p>
+      </div>
+    </div>
 
     <div class="absolute inset-0 bg-pattern pointer-events-none"></div>
     
@@ -132,9 +140,8 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, query, onSnapshot, orderBy } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
-        import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
-        // FIREBASE CONFIGURATION (Exact Keys Provided)
         const firebaseConfig = {
   apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ",
   authDomain: "restaurant-waiting.firebaseapp.com",
@@ -144,20 +151,26 @@
   appId: "1:119262626333:web:e51d2685a1b0918b103cf4",
   measurementId: "G-6HZFX3BW0J"
 };
-
-        // Initialize App
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
+        await setPersistence(auth, browserLocalPersistence);
         const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: 'select_account' });
-        const ADMIN_EMAIL = 'CHANGE_TO_YOUR_ADMIN_GMAIL@gmail.com';
-        await getRedirectResult(auth).catch(console.error);
-        if (!auth.currentUser) { await signInWithRedirect(auth, provider); throw new Error('Redirecting to Google login'); }
-        if ((auth.currentUser.email || '').toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-          document.body.innerHTML = '<div style="padding:40px;text-align:center;font: bold 20px Arial">Unauthorized Google account. Please sign in with restaurant admin Gmail.</div>';
-          throw new Error('Unauthorized TV account');
+        const ADMIN_EMAIL = 'CHANGE_TO_YOUR_ADMIN_GMAIL@gmail.com'; // Must match admin.html
+        const tvLogin = document.getElementById('tvLogin');
+        function allowTV(user) {
+          if (!user) { tvLogin.classList.remove('hidden'); return; }
+          if ((user.email || '').toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+            document.getElementById('tvLoginError').textContent = 'This Gmail is not authorized for TV display.';
+            return;
+          }
+          tvLogin.classList.add('hidden');
         }
+        onAuthStateChanged(auth, allowTV);
+        document.getElementById('tvGoogleLogin').addEventListener('click', async () => {
+          try { await signInWithPopup(auth, provider); allowTV(auth.currentUser); }
+          catch(e) { document.getElementById('tvLoginError').textContent = e.message; }
+        });
 
         // --- AUDIO SYSTEM ---
         const synth = window.speechSynthesis;
