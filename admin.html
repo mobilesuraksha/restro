@@ -60,13 +60,13 @@
             <p class="text-gray-500 text-sm mb-6">Ram Kishan's Sweets & Restaurant</p>
             
             <div class="relative">
-                <input type="password" id="pinInput" placeholder="Google account verified" class="w-full p-4 border border-gray-200 rounded-xl text-center text-2xl tracking-[0.5em] font-bold outline-none focus:ring-2 ring-orange-500 transition-all">
+                <input type="password" id="pinInput" placeholder="Google se login karein" readonly class="w-full p-4 border border-gray-200 rounded-xl text-center text-sm font-bold outline-none focus:ring-2 ring-orange-500 transition-all">
             </div>
             
             <button onclick="attemptLogin()" class="w-full mt-4 bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 rounded-xl shadow-lg transition transform active:scale-95">
                 SIGN IN WITH GOOGLE
             </button>
-            <p id="loginError" class="text-red-500 text-xs font-bold mt-3 hidden animate-pulse">Access Denied: Incorrect PIN</p>
+            <p id="loginError" class="text-red-500 text-xs font-bold mt-3 hidden animate-pulse">Login nahi ho paya</p>
         </div>
     </div>
 
@@ -98,6 +98,8 @@
                 <button onclick="nav('orders')" id="nav-orders" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-bag-shopping w-6"></i> Orders <span id="badgeOrd" class="ml-auto bg-red-100 text-red-700 py-0.5 px-2 rounded-full text-xs font-bold">0</span></button>
                 <button onclick="nav('menu')" id="nav-menu" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-burger w-6"></i> Menu / Products</button>
                 <button onclick="nav('service')" id="nav-service" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-motorcycle w-6"></i> Delivery & Logo</button>
+                <button onclick="nav('reports')" id="nav-reports" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-chart-column w-6"></i> Reports</button>
+                <button onclick="nav('users')" id="nav-users" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-users-gear w-6"></i> Users / Staff</button>
                 <button onclick="nav('settings')" id="nav-settings" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium">
                     <i class="fas fa-sliders w-6"></i> Booking Settings
                 </button>
@@ -123,7 +125,7 @@
                         <i class="fas fa-tv"></i> Open TV
                     </a>
                     <div class="text-right hidden sm:block">
-                        <div class="text-sm font-bold text-gray-800">Manager Account</div>
+                        <div id="roleName" class="text-sm font-bold text-gray-800">Manager Account</div>
                         <div class="text-xs text-green-500 font-bold"><span class="status-dot dot-green"></span>Online</div>
                     </div>
                     <div class="w-10 h-10 bg-slate-200 rounded-full flex items-center justify-center text-slate-500 border border-slate-300">
@@ -290,6 +292,8 @@
                 <div id="view-orders" class="hidden fade-view"></div>
                 <div id="view-menu" class="hidden fade-view"></div>
                 <div id="view-service" class="hidden fade-view"></div>
+                <div id="view-reports" class="hidden fade-view"></div>
+                <div id="view-users" class="hidden fade-view"></div>
 
             </div>
         </main>
@@ -298,6 +302,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp, getDocs, where, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+        import { getRole, esc } from "./common.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -314,15 +319,26 @@
         const auth = getAuth(app);
         await setPersistence(auth, browserLocalPersistence);
         const provider = new GoogleAuthProvider();
-        const ADMIN_EMAIL = 'rishabhsisodiya86@gmail.com'; // Set your exact admin Gmail here
-        const showAdmin = (user) => {
-          if (!user) return;
-          if ((user.email || '').toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-            document.getElementById('loginError').textContent = 'This Google account is not authorized as restaurant admin.';
-            document.getElementById('loginError').classList.remove('hidden'); return;
+        const VIEW_PERM = { dashboard: 'queue', queue: 'queue', floor: 'queue', history: 'queue', orders: 'orders', menu: 'menu', reports: 'reports', service: 'admin', settings: 'admin', users: 'admin' };
+        const can = (role, v) => role.admin || (VIEW_PERM[v] !== 'admin' && !!role.perms?.[VIEW_PERM[v]]);
+        let ROLE = null, booted = false;
+        const showAdmin = async (user) => {
+          if (!user || booted) return;
+          const role = await getRole(user);
+          const err = document.getElementById('loginError');
+          if (!role) {
+            err.textContent = 'Ye Google account admin/staff list me nahi hai. Admin se apna Gmail add karwayein.';
+            err.classList.remove('hidden'); return;
           }
+          booted = true; ROLE = role;
           document.getElementById('loginOverlay').classList.add('hidden');
           document.getElementById('appContainer').classList.remove('hidden');
+          document.getElementById('roleName').textContent = role.admin ? 'Admin' : role.name;
+          Object.keys(VIEW_PERM).forEach(v => { if (!can(role, v)) document.getElementById('nav-' + v).classList.add('hidden'); });
+          const first = Object.keys(VIEW_PERM).find(v => can(role, v));
+          if (first) window.nav(first);
+          if (role.admin) startAdminListeners();
+          if (role.admin || role.perms?.queue) startQueueListeners();
         };
         onAuthStateChanged(auth, showAdmin);
 
@@ -374,11 +390,12 @@
 
         // --- 2. NAVIGATION & UI ---
         window.nav = (viewId) => {
+            if (ROLE && !can(ROLE, viewId)) return;
             document.querySelectorAll('[id^="view-"]').forEach(e => e.classList.add('hidden'));
             document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('bg-orange-50', 'text-orange-700'));
             document.getElementById('view-'+viewId).classList.remove('hidden');
             const nb = document.getElementById('nav-'+viewId); nb.classList.add('bg-orange-50', 'text-orange-700');
-            const titles = { 'dashboard': 'Overview', 'queue': 'Live Waitlist', 'floor': 'Floor Management', 'history': 'Daily Log', 'settings': 'Booking Settings', 'orders': 'Orders', 'menu': 'Menu / Products', 'service': 'Delivery, Location & Logo' };
+            const titles = { 'dashboard': 'Overview', 'queue': 'Live Waitlist', 'floor': 'Floor Management', 'history': 'Daily Log', 'settings': 'Booking Settings', 'orders': 'Orders', 'menu': 'Menu / Products', 'service': 'Delivery, Location & Logo', 'reports': 'Reports (Kitna Banana Hai)', 'users': 'Users / Staff' };
             document.getElementById('pageTitle').innerText = titles[viewId] || viewId;
             if(window.innerWidth < 768) document.getElementById('sidebar').classList.add('-translate-x-full');
         };
@@ -399,19 +416,24 @@
             const urlEl = document.getElementById('bookingQrUrl'); if (urlEl) urlEl.textContent = url.href;
             const qrEl = document.getElementById('bookingQr'); if (qrEl && window.QRCode && bookingSettings.qrToken) { qrEl.innerHTML = ''; new QRCode(qrEl, { text: url.href, width: 190, height: 190, correctLevel: QRCode.CorrectLevel.H }); }
         }
-        onSnapshot(bookingSettingsRef, snap => { bookingSettings = snap.exists() ? { mode: snap.data().mode || 'online', qrToken: snap.data().qrToken || '' } : { mode: 'online', qrToken: '' }; renderBookingSettings(); }, err => showFirebaseError(err, 'Booking settings'));
+        const startAdminListeners = () => { startBookingListener(); startReviewListener(); };
+        function startBookingListener() {
+onSnapshot(bookingSettingsRef, snap => { bookingSettings = snap.exists() ? { mode: snap.data().mode || 'online', qrToken: snap.data().qrToken || '' } : { mode: 'online', qrToken: '' }; renderBookingSettings(); }, err => showFirebaseError(err, 'Booking settings'));
+        }
         window.saveBookingMode = async mode => { try { const token = bookingSettings.qrToken || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`); await setDoc(bookingSettingsRef, { mode, qrToken: token, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || '' }, { merge: true }); await setDoc(doc(db, 'settings', 'publicBooking'), { mode, updatedAt: serverTimestamp() }, { merge: true }); Swal.fire('Saved', 'Booking mode updated successfully.', 'success'); } catch (e) { showFirebaseError(e, 'Save booking mode'); } };
         window.rotateBookingQr = async () => { try { const token = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; await setDoc(bookingSettingsRef, { mode: 'qr', qrToken: token, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || '' }, { merge: true }); await setDoc(doc(db, 'settings', 'publicBooking'), { mode: 'qr', updatedAt: serverTimestamp() }, { merge: true }); Swal.fire('New QR generated', 'The previous QR token is now invalid. Booking mode is set to Restaurant QR Only.', 'success'); } catch (e) { showFirebaseError(e, 'Generate QR'); } };
 
         // --- GOOGLE REVIEW SETTINGS ---
         const googleReviewSettingsRef = doc(db, 'settings', 'publicReview');
-        onSnapshot(googleReviewSettingsRef, snap => {
+        function startReviewListener() {
+onSnapshot(googleReviewSettingsRef, snap => {
             const cfg = snap.exists() ? snap.data() : {};
             const urlInput = document.getElementById('googleReviewUrl');
             const enabledInput = document.getElementById('googleReviewEnabled');
             if (urlInput && document.activeElement !== urlInput) urlInput.value = cfg.reviewUrl || '';
             if (enabledInput) enabledInput.checked = cfg.enabled === true;
         }, err => showFirebaseError(err, 'Google review settings'));
+        }
         window.saveGoogleReviewSettings = async () => {
             const reviewUrl = document.getElementById('googleReviewUrl').value.trim();
             const enabled = document.getElementById('googleReviewEnabled').checked;
@@ -438,7 +460,9 @@
         // --- 3. DATA LISTENERS ---
         
         // Listen to Guests
-        const qGuests = query(collection(db, "guests"), orderBy("createdAt", "desc"));
+        const startQueueListeners = () => { startGuestListener(); startTableListener(); };
+        function startGuestListener() {
+const qGuests = query(collection(db, "guests"), orderBy("createdAt", "desc"));
         onSnapshot(qGuests, (snap) => {
             allGuests = [];
             let waitCount = 0;
@@ -477,9 +501,11 @@
             if(waitCount === 0) document.getElementById('emptyQueueMsg').classList.remove('hidden');
             else document.getElementById('emptyQueueMsg').classList.add('hidden');
         }, (error) => showFirebaseError(error, 'Guest list'));
+        }
 
         // Listen to Tables
-        const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
+        function startTableListener() {
+const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
         onSnapshot(qTables, (snap) => {
             allTables = [];
             let activeCount = 0;
@@ -498,6 +524,7 @@
                 grid.innerHTML = '<div class="col-span-full bg-white rounded-xl p-6 text-center text-gray-500 border border-dashed">No tables added yet. Tap “Add New Table” to create your first table.</div>';
             }
         }, (error) => showFirebaseError(error, 'Tables'));
+        }
 
         // --- 4. RENDER FUNCTIONS ---
 
@@ -508,8 +535,8 @@
                 : `<span class="bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-bold border border-green-200">SEATED</span>`);
 
             let prefs = [];
-            if(g.area) prefs.push(`<i class="fas fa-map-marker-alt text-gray-400"></i> ${g.area}`);
-            if(g.preference && g.preference !== 'Regular') prefs.push(`<i class="fas fa-utensils text-gray-400"></i> ${g.preference}`);
+            if(g.area) prefs.push(`<i class="fas fa-map-marker-alt text-gray-400"></i> ${esc(g.area)}`);
+            if(g.preference && g.preference !== 'Regular') prefs.push(`<i class="fas fa-utensils text-gray-400"></i> ${esc(g.preference)}`);
             if(g.reserveFor) prefs.push(`<span class="text-blue-600 font-bold text-xs">📅 ${new Date(g.reserveFor).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</span>`);
             if(g.isBirthday) prefs.push(`<span class="text-pink-500 font-bold text-xs">🎂 Bday</span>`);
             if(g.babyChair) prefs.push(`<span class="text-indigo-500 font-bold text-xs">👶 Chair</span>`);
@@ -517,18 +544,18 @@
             let buttons = '';
             if(g.status === 'waiting') {
                 buttons = `
-                    <button onclick="assignPrompt('${g.id}', '${g.name}', '${g.pax}')" class="bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-slate-700 shadow transition mr-2">Assign</button>
+                    <button onclick="assignPrompt('${g.id}', this.dataset.n, this.dataset.p)" data-n="${esc(g.name)}" data-p="${esc(g.pax)}" class="bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-slate-700 shadow transition mr-2">Assign</button>
                     <button onclick="editGuest('${g.id}')" class="text-gray-400 hover:text-blue-600 p-2"><i class="fas fa-edit"></i></button>
                     <button onclick="deleteGuest('${g.id}')" class="text-gray-400 hover:text-red-600 p-2"><i class="fas fa-trash"></i></button>
                 `;
             } else if(g.status === 'called') {
                 buttons = `
                     <button onclick="markSeated('${g.id}')" class="bg-green-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-green-700 shadow mr-2">Seated</button>
-                    <button onclick="sendWA('${g.phone}', '${g.name}', '${g.table}')" class="bg-green-100 text-green-600 p-2 rounded-lg hover:bg-green-200 transition"><i class="fab fa-whatsapp text-lg"></i></button>
+                    <button onclick="sendWA(this.dataset.ph, this.dataset.n, this.dataset.t)" data-ph="${esc(g.phone)}" data-n="${esc(g.name)}" data-t="${esc(g.table)}" class="bg-green-100 text-green-600 p-2 rounded-lg hover:bg-green-200 transition"><i class="fab fa-whatsapp text-lg"></i></button>
                 `;
             } else if (g.status === 'seated') {
                 buttons = `
-                    <button onclick="checkoutGuest('${g.id}', '${g.table}')" class="bg-red-50 text-red-600 px-3 py-2 rounded-lg text-xs font-bold border border-red-200 hover:bg-red-100 shadow-sm">Checkout & Free</button>
+                    <button onclick="checkoutGuest('${g.id}', this.dataset.t)" data-t="${esc(g.table)}" class="bg-red-50 text-red-600 px-3 py-2 rounded-lg text-xs font-bold border border-red-200 hover:bg-red-100 shadow-sm">Checkout & Free</button>
                 `;
             }
 
@@ -536,10 +563,10 @@
                 <tr class="hover:bg-gray-50 transition group">
                     <td class="p-5 font-mono font-bold text-orange-600 text-lg">#${g.token}</td>
                     <td class="p-5">
-                        <div class="font-bold text-gray-800">${g.name}</div>
-                        <div class="text-xs text-gray-400">${g.phone}</div>
+                        <div class="font-bold text-gray-800">${esc(g.name)}</div>
+                        <div class="text-xs text-gray-400">${esc(g.phone)}</div>
                     </td>
-                    <td class="p-5 font-bold text-gray-600 text-lg">${g.pax} <span class="text-xs font-normal text-gray-400">ppl</span></td>
+                    <td class="p-5 font-bold text-gray-600 text-lg">${esc(g.pax)} <span class="text-xs font-normal text-gray-400">ppl</span></td>
                     <td class="p-5 text-sm space-x-2">${prefs.join(' ')}</td>
                     <td class="p-5">${badge}</td>
                     <td class="p-5 text-right">${buttons}</td>
@@ -557,9 +584,9 @@
             container.innerHTML += `
                 <tr class="hover:bg-gray-50">
                     <td class="p-4 text-gray-500 font-mono text-xs">${timeStr}</td>
-                    <td class="p-4 font-bold text-gray-700">${g.name} <span class="text-gray-400 font-normal">(${g.pax} Pax)</span></td>
+                    <td class="p-4 font-bold text-gray-700">${esc(g.name)} <span class="text-gray-400 font-normal">(${esc(g.pax)} Pax)</span></td>
                     <td class="p-4"><span class="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs font-bold">COMPLETED</span></td>
-                    <td class="p-4 text-xs font-bold text-gray-500">${g.table}</td>
+                    <td class="p-4 text-xs font-bold text-gray-500">${esc(g.table)}</td>
                 </tr>
             `;
         }
@@ -579,7 +606,7 @@
                 <div class="${bg} p-5 rounded-xl shadow-sm hover:shadow-md transition ${statusColor} relative">
                     <div class="flex justify-between items-start">
                         <div>
-                            <h3 class="text-xl font-bold text-gray-800">${t.name}</h3>
+                            <h3 class="text-xl font-bold text-gray-800">${esc(t.name)}</h3>
                             <p class="text-sm text-gray-500 font-medium">${t.seats} Seats</p>
                         </div>
                         <i class="fas fa-circle ${icon} text-xs"></i>
@@ -597,10 +624,10 @@
         window.quickAdd = async () => {
             const n = document.getElementById('qName').value;
             const p = document.getElementById('qPhone').value;
-            const x = document.getElementById('qPax').value;
-            if(!n) return;
+            const x = Number(document.getElementById('qPax').value) || 1;
+            if(!n.trim() || !/^[0-9]{10}$/.test(p.trim())) return Swal.fire('Check karein','Naam aur 10 digit mobile number likhein','warning');
             await addDoc(collection(db, "guests"), {
-                name: n, phone: p, pax: x, token: Math.floor(100+Math.random()*900),
+                name: n.trim(), phone: p.trim(), pax: x, token: Math.floor(100+Math.random()*900),
                 status: 'waiting', createdAt: serverTimestamp(), area: 'Any', preference: 'Regular'
             });
             document.getElementById('qName').value = "";
@@ -677,10 +704,10 @@
             const g = allGuests.find(guest => guest.id === id);
             const { value: form } = await Swal.fire({
                 title: 'Edit Guest',
-                html: `<input id="eName" class="swal2-input" value="${g.name}"><input id="ePax" type="number" class="swal2-input" value="${g.pax}">`,
+                html: `<input id="eName" class="swal2-input" value="${esc(g.name)}"><input id="ePax" type="number" class="swal2-input" value="${esc(g.pax)}">`,
                 preConfirm: () => [document.getElementById('eName').value, document.getElementById('ePax').value]
             });
-            if(form) await updateDoc(doc(db, "guests", id), { name: form[0], pax: form[1] });
+            if(form) await updateDoc(doc(db, "guests", id), { name: form[0].trim(), pax: Number(form[1]) || 1 });
         };
 
         window.sendWA = (p, n, t) => {

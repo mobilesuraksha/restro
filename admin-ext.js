@@ -1,6 +1,8 @@
-import{db,auth,ADMIN_EMAIL,esc,getCfg,DEF_SVC,compressImage,getPos,mapLink,secOf,SEC_LBL}from'./common.js';
+import{db,auth,getRole,esc,getCfg,DEF_SVC,compressImage,getPos,mapLink,secOf,SEC_LBL}from'./common.js';
 import{collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,setDoc,serverTimestamp}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
 import{onAuthStateChanged}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
+import{buildReports,refreshReports}from'./reports.js';
+import{buildUsers}from'./users.js';
 const $=id=>document.getElementById(id),money=n=>'₹'+Number(n||0).toFixed(0),fmt=t=>t?new Date(t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const toast=(t,i='success')=>Swal.fire({toast:true,position:'top-end',icon:i,title:t,showConfirmButton:false,timer:1800});
 let orders=[],products=[],filter='run',seen=new Set(),first=true,started=false,editImg='',cfg=null;
@@ -59,7 +61,10 @@ async function prodClick(e){const b=e.target.closest('[data-a]');if(!b)return;co
  if(b.dataset.a==='tog')await updateDoc(doc(db,'products',x.id),{available:x.available===false});
  else if(b.dataset.a==='rm'){if(confirm('Product delete karein?'))await deleteDoc(doc(db,'products',x.id))}
  else if(b.dataset.a==='edit'){editId=x.id;editImg='';$('pName').value=x.name;$('pPrice').value=x.price;$('pCat').value=x.category||'';$('pDesc').value=x.desc||'';$('pSec').value=secOf(x);$('pUnit').value=x.unit||'plate';$('pVeg').checked=x.veg!==false;$('pAvail').checked=x.available!==false;$('pfTitle').textContent='Product Edit: '+x.name;$('pCancel').classList.remove('hidden');scrollTo({top:0,behavior:'smooth'})}}catch(err){toast(err.code||err.message,'error')}}
-function start(){if(started)return;started=true;build();loadSvc();
- onSnapshot(collection(db,'orders'),sn=>{orders=sn.docs.map(d=>({id:d.id,...d.data()}));orders.forEach(o=>{if(!seen.has(o.id)){seen.add(o.id);if(!first&&o.status==='new'){beep();toast('Naya order #'+o.orderNo)}}});first=false;renderOrders()},e=>toast('Orders: '+e.code,'error'));
- onSnapshot(collection(db,'products'),sn=>{products=sn.docs.map(d=>({id:d.id,...d.data()}));renderProds()},e=>toast('Products: '+e.code,'error'))}
-onAuthStateChanged(auth,u=>{if(u&&(u.email||'').toLowerCase()===ADMIN_EMAIL.toLowerCase())start()});
+function start(role){if(started)return;started=true;const P=role.perms||{},A=role.admin;
+ build();
+ buildReports($('view-reports'),{orders:()=>orders,products:()=>products});
+ if(A){buildUsers($('view-users'));loadSvc()}
+ if(A||P.orders||P.reports)onSnapshot(collection(db,'orders'),sn=>{orders=sn.docs.map(d=>({id:d.id,...d.data()}));orders.forEach(o=>{if(!seen.has(o.id)){seen.add(o.id);if(!first&&o.status==='new'&&(A||P.orders)){beep();toast('Naya order #'+o.orderNo)}}});first=false;renderOrders();refreshReports()},e=>toast('Orders: '+e.code,'error'));
+ onSnapshot(collection(db,'products'),sn=>{products=sn.docs.map(d=>({id:d.id,...d.data()}));renderProds();refreshReports()},e=>toast('Products: '+e.code,'error'))}
+onAuthStateChanged(auth,async u=>{const r=await getRole(u);if(r)start(r)});

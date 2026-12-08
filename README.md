@@ -33,7 +33,7 @@ In Firebase Console, open **Firestore Database → Rules** and configure rules t
 - `permission-denied`: Firestore Rules are blocking the operation. Fix the rules/authentication in Firebase Console.
 - `unavailable` / network error: check internet, Firebase project status and browser console.
 - No tables available: add tables in Admin → Floor Plan and ensure they are free.
-- GitHub Pages: wait for deployment to finish, then hard-refresh the site. The service worker cache version is bumped to `rk-system-v3`.
+- GitHub Pages: wait for deployment to finish, then hard-refresh the site. The service worker cache version is bumped to `rk-system-v9`.
 
 ## Admin screen lock
 The current demo PIN is `12345` in `admin.html`. It is visible in browser source and must not be treated as real security.
@@ -47,3 +47,9 @@ Admin → Booking Settings controls online booking. Restaurant QR Only requires 
 - **Manual km**: Table, Order, Advance, Bulk — sabme km khud likhein. `0` = sirf restaurant/shop ke andar (radius meter me set hota hai, default 150 m). "Koi limit nahi" tick = kahin se bhi.
 - **Fast loading**: settings/menu turant cache se dikhte hain, background me refresh; service worker stale-while-revalidate (cache `rk-system-v8`).
 - Naye `firestore.rules` zaroor publish karein (order type `bulk`).
+
+## v9 — Reports + Staff Users
+- **Admin → Reports**: kitna banana hai / kitna bana. Filter: Aaj, Kal, 7/15/30 din (aage ya pichhle), custom date; order type, department (Sweets/Restaurant), category, status, item naam. Views: Item-wise, Din-wise, Department. Excel/CSV download.
+- **Admin → Users / Staff**: staff ka Gmail + permission (Queue & Tables, Orders, Menu, Reports). Staff apne Google se login karta hai aur sirf allowed tabs dekhta hai. Settings/Delivery/Users sirf admin.
+- `firestore.rules` dobara publish karein (naya `staff` collection aur permissions).
+- Fix: guest ke naam/phone me special characters se admin page toot/hack ho sakta tha — ab escape hota hai. Pehli baar login ke baad queue/tables ab sahi load hote hain.
