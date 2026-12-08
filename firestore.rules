@@ -4,7 +4,7 @@ service cloud.firestore {
     // Replace this with the exact Gmail used by restaurant owner/admin.
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == 'CHANGE_TO_YOUR_ADMIN_GMAIL@gmail.com'
+        && request.auth.token.email == 'rishabhsisodiya86@gmail.com'
         && request.auth.token.email_verified == true;
     }
 

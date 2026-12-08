@@ -2,7 +2,7 @@
 
 1. Firebase Console > Authentication > Sign-in method > Google enable karein.
 2. Authentication > Settings > Authorized domains mein apna hosted domain (jaise mobilesuraksha.github.io) add karein.
-3. `admin.html` aur `tv.html` mein `CHANGE_TO_YOUR_ADMIN_GMAIL@gmail.com` ko ek hi exact admin Gmail se replace karein.
+3. `admin.html` aur `tv.html` mein `rishabhsisodiya86@gmail.com` ko ek hi exact admin Gmail se replace karein.
 4. Firestore Database mein is package ki `firestore.rules` publish karein; rules ko app ke actual fields/queries se match karna zaroori hai.
 5. ZIP ki sabhi files ek hi folder/root mein upload karein.
 
@@ -15,6 +15,6 @@
 - Browser ka site data clear, logout, ya Google session revoke karne par dobara login karna pad sakta hai.
 
 ## Important
-- `CHANGE_TO_YOUR_ADMIN_GMAIL@gmail.com` replace karna mandatory hai.
+- `rishabhsisodiya86@gmail.com` replace karna mandatory hai.
 - Firestore Rules aur database fields ko deployed code ke saath verify karein.
 - Google login ke liye internet required hai.
