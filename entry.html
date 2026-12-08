@@ -243,8 +243,8 @@
         const setT = r => { reserve = r; document.getElementById('cWhen').classList.toggle('hidden', !r); document.getElementById('tNow').className = 'flex-1 rounded-xl py-2 ' + (!r ? 'bg-slate-900 text-white' : 'border'); document.getElementById('tLater').className = 'flex-1 rounded-xl py-2 ' + (r ? 'bg-slate-900 text-white' : 'border'); };
         document.getElementById('tNow').onclick = () => setT(false); document.getElementById('tLater').onclick = () => setT(true);
         if (cfgX.s.tableOn === false) { document.querySelector('.glass-card').innerHTML = '<div class="p-8 text-center"><div class="text-4xl mb-3">🔒</div><h2 class="text-xl font-extrabold">Table booking abhi band hai</h2><a href="index.html" class="inline-block mt-5 bg-slate-900 text-white px-5 py-3 rounded-xl font-bold">Home</a></div>'; throw new Error('table booking off'); }
-        const lim = cfgX.s.bookingKm || 0;
-        if (C.hasLoc(cfgX.p) && lim > 0) { try { posX = await C.getPos(); distX = C.km(cfgX.p.lat, cfgX.p.lng, posX.lat, posX.lng); document.getElementById('locNote').textContent = `Aap ${distX} km door ho (booking limit ${lim} km).`; } catch (err) { document.getElementById('locNote').textContent = err.message; } }
+        const lim = cfgX.s.bookingKm ?? -1;
+        if (C.hasLoc(cfgX.p) && !C.unlimited(lim)) { try { posX = await C.getPos(); distX = C.km(cfgX.p.lat, cfgX.p.lng, posX.lat, posX.lng); document.getElementById('locNote').textContent = `Aap ${distX} km door ho (booking limit ${lim === 0 ? 'sirf restaurant par' : lim + ' km'}).`; } catch (err) { document.getElementById('locNote').textContent = err.message; } }
 
         // --- UI LOGIC ---
         window.updatePax = (change) => {
@@ -274,7 +274,7 @@
             const isBaby = document.getElementById('isBaby').checked;
 
             // Validate
-            if (C.hasLoc(cfgX.p) && lim > 0) { if (distX == null) return showToast('Booking ke liye location allow karein', 'warning'); if (distX > lim) return showToast(`Aap ${distX} km door ho, limit ${lim} km hai`, 'error'); }
+            { const g = C.geoCheck(lim, cfgX.s, cfgX.p, distX); if (!g.ok) return showToast(g.needLoc ? 'Booking ke liye location allow karein' : g.msg, g.needLoc ? 'warning' : 'error'); }
             const whenMs = reserve ? new Date(document.getElementById('cWhen').value).getTime() : 0;
             if (reserve && (!whenMs || whenMs < Date.now() + 15 * 60000)) return showToast('Kam se kam 15 minute baad ka time chuniye', 'warning');
             if (!name) return showToast('Please enter your name', 'warning');

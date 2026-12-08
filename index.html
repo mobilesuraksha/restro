@@ -2,14 +2,14 @@
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Customer Home | Ram Kishan's</title><meta name="theme-color" content="#ea580c">
-<link rel="manifest" href="manifest_user.json">
+<link rel="manifest" href="manifest_user.json"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="modulepreload" href="common.js">
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 
 <style>/* safelist */ .hidden-safe{display:none}
 body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gradient(#ea580c .5px,transparent .5px);background-size:24px 24px}.brand{font-family:'Playfair Display',serif}.card{transition:.25s}.card:hover{transform:translateY(-5px);box-shadow:0 18px 35px -15px #ea580c55}
-</style><script>tailwind.config={safelist:["orange","purple","green","amber","blue","red"].flatMap(c=>["bg-"+c+"-100","text-"+c+"-600","border-"+c+"-100"])}</script></head>
+</style><script>tailwind.config={safelist:["orange","purple","green","amber","blue","red","pink"].flatMap(c=>["bg-"+c+"-100","text-"+c+"-600","border-"+c+"-100"])}</script></head>
 <body class="min-h-screen flex flex-col items-center justify-center p-5">
 <div id="loginScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-orange-50 to-amber-100 flex items-center justify-center p-5">
  <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center">
@@ -28,16 +28,17 @@ body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gra
  <div class="text-center mt-8"><button id="signOut" class="text-xs text-slate-400 underline">Logout</button></div>
 </main>
 <script type="module">
-import{db,auth,esc,km,getPos,getCfg,hasLoc,maxSlab,applyBrand}from'./common.js';
+import{db,auth,esc,km,getPos,getCfg,hasLoc,maxSlab,applyBrand,geoCheck}from'./common.js';
 import{GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
 import{doc,getDoc}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
 const login=document.getElementById('loginScreen'),home=document.getElementById('customerHome'),btn=document.getElementById('googleLogin');
 let cfg=null,review=null,pos=null,dist=null;
-const within=lim=>!hasLoc(cfg.p)||lim===0?true:(dist!=null&&dist<=lim);
-const reason=lim=>!hasLoc(cfg.p)||lim===0?'':(dist==null?'Location allow karein':`Aap ${dist} km door ho (limit ${lim} km)`);
+const chk=lim=>geoCheck(lim,cfg.s,cfg.p,dist);
+const within=lim=>chk(lim).ok,reason=lim=>chk(lim).msg||'';
 function cards(){const{s}=cfg,L=[];const dl=maxSlab(s);
  L.push({t:'Table Book Karein',d:'Waiting token ya baad ke liye table reserve',i:'fa-ticket-alt',c:'orange',h:'entry.html',on:s.tableOn,ok:within(s.bookingKm),why:reason(s.bookingKm)});
  L.push({t:'Advance Order',d:'Pehle se order karein, time chunein',i:'fa-calendar-check',c:'purple',h:'order.html?when=later',on:s.orderOn&&s.advanceOn,ok:within(s.advanceKm),why:reason(s.advanceKm)});
+ L.push({t:'Bulk Advance Order',d:'Shop par aakar Sweets / Restaurant ka bulk order',i:'fa-boxes-stacked',c:'pink',h:'order.html?when=bulk',on:s.orderOn&&s.bulkOn,ok:within(s.bulkKm),why:s.bulkKm===0&&dist!=null?`Bulk order sirf shop par aakar (aap ${dist} km door ho)`:reason(s.bulkKm)});
  L.push({t:'Ghar Se Order',d:`Home delivery (${dl} km tak)`,i:'fa-motorcycle',c:'green',h:'order.html?mode=delivery',on:s.orderOn&&s.deliveryOn,ok:!hasLoc(cfg.p)||(dist!=null&&dist<=dl),why:dist==null?'Location allow karein':`Aap ${dist} km door ho (delivery ${dl} km tak)`});
  L.push({t:'Order Now',d:'Pickup ya Dine-in order',i:'fa-bag-shopping',c:'amber',h:'order.html',on:s.orderOn&&(s.pickupOn||s.dineinOn),ok:within(s.orderKm),why:reason(s.orderKm)});
  L.push({t:'Status Track',d:'Table token aur order ka live status',i:'fa-search-location',c:'blue',h:'mobile.html',on:true,ok:true});

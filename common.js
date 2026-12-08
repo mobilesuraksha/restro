@@ -11,10 +11,38 @@ export const userReady = () => new Promise(r => { const u = onAuthStateChanged(a
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const km = (a, b, c, d) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(c - a), dn = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2; return +(2 * R * Math.asin(Math.sqrt(h))).toFixed(2); };
 export const getPos = () => new Promise((res, rej) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }), e => rej(new Error(e.code === 1 ? 'Location permission band hai. Browser settings me allow karein.' : 'Location nahi mil paayi.')), { enableHighAccuracy: true, timeout: 15000 }) : rej(new Error('Is device me GPS support nahi hai.')));
-export const DEF_SVC = { tableOn: true, bookingKm: 0, orderOn: true, orderKm: 0, pickupOn: true, dineinOn: true, advanceOn: true, advanceKm: 0, advanceLeadMin: 30, deliveryOn: true, minOrder: 0, freeAbove: 0, slabs: [2, 3, 5, 7, 10].map((k, i) => ({ km: k, fee: 20 + i * 10, on: true })) };
-export async function getCfg() {
+export const DEF_SVC = { kmV2: true, onSiteM: 150, bulkOn: true, bulkKm: 0, bulkLeadHours: 24, bulkMinTotal: 0, bulkAdvancePct: 50, tableOn: true, bookingKm: -1, orderOn: true, orderKm: -1, pickupOn: true, dineinOn: true, advanceOn: true, advanceKm: -1, advanceLeadMin: 30, deliveryOn: true, minOrder: 0, freeAbove: 0, slabs: [2, 3, 5, 7, 10].map((k, i) => ({ km: k, fee: 20 + i * 10, on: true })) };
+const KMK = ['bookingKm', 'orderKm', 'advanceKm', 'bulkKm'];
+function mergeCfg(pd, sd) {
+  const s0 = sd ? { ...sd } : {};
+  if (sd && !sd.kmV2) KMK.forEach(k => { if (k !== 'bulkKm' && !(s0[k] > 0)) s0[k] = -1; }); // purana 0 = kahin se bhi
+  return { p: { name: "Ram Kishan's", tagline: 'Sweets & Restaurant', ...(pd || {}) }, s: { ...DEF_SVC, ...s0 } };
+}
+const CK = 'rk_cfg_v8';
+async function fetchCfg() {
   const [p, s] = await Promise.all([getDoc(doc(db, 'settings', 'publicProfile')).catch(() => null), getDoc(doc(db, 'settings', 'publicService')).catch(() => null)]);
-  return { p: { name: "Ram Kishan's", tagline: 'Sweets & Restaurant', ...(p && p.exists() ? p.data() : {}) }, s: { ...DEF_SVC, ...(s && s.exists() ? s.data() : {}) } };
+  const pd = p && p.exists() ? p.data() : null, sd = s && s.exists() ? s.data() : null;
+  const strip = o => o ? JSON.parse(JSON.stringify(o, (k, v) => (v && typeof v === 'object' && 'seconds' in v && 'nanoseconds' in v) ? undefined : v)) : null;
+  try { localStorage.setItem(CK, JSON.stringify({ pd: strip(pd), sd: strip(sd) })); } catch (e) {}
+  return mergeCfg(pd, sd);
+}
+// fast = true: pichli saved settings turant (0 wait), background me refresh. Admin fresh=true se aata hai.
+export async function getCfg(fresh = false) {
+  if (!fresh) { try { const c = JSON.parse(localStorage.getItem(CK) || 'null'); if (c) { fetchCfg().catch(() => {}); return mergeCfg(c.pd, c.sd); } } catch (e) {} }
+  return fetchCfg();
+}
+// ---- Section (Indian Sweets / Restaurant) ----
+export const secOf = x => x.section === 'sweets' || x.section === 'restaurant' ? x.section : (/sweet|mithai|mithaai|namkeen|barfi|ladoo|laddu|halwa|peda|kaju|rasgulla|jalebi|bakery|dry ?fruit/i.test(x.category || '') ? 'sweets' : 'restaurant');
+export const SEC_LBL = { sweets: '🍬 Indian Sweets', restaurant: '🍛 Restaurant' };
+// ---- Distance limit: <0 = kahin se bhi, 0 = sirf restaurant/shop par, >0 = utne km tak ----
+export const unlimited = l => l == null || l < 0;
+export const limLabel = (l, s) => unlimited(l) ? 'Kahin se bhi' : l === 0 ? `Sirf restaurant/shop par (${s.onSiteM || 150} m)` : `${l} km tak`;
+export function geoCheck(lim, s, p, dist) {
+  if (unlimited(lim) || !hasLoc(p)) return { ok: true };
+  if (dist == null) return { ok: false, needLoc: true, msg: 'Location allow karein' };
+  const L = lim === 0 ? (s.onSiteM || 150) / 1000 : lim;
+  if (dist <= L) return { ok: true };
+  return { ok: false, msg: lim === 0 ? `Ye sirf restaurant/shop par aakar ho sakta hai (aap ${dist} km door ho)` : `Aap ${dist} km door ho (limit ${lim} km)` };
 }
 export const hasLoc = p => typeof p.lat === 'number' && typeof p.lng === 'number';
 export const slabFor = (s, d) => (s.slabs || []).filter(x => x.on).sort((a, b) => a.km - b.km).find(x => x.km >= d) || null;

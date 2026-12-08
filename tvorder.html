@@ -13,7 +13,7 @@ import{collection,onSnapshot,query,orderBy}from'https://www.gstatic.com/firebase
 import{GoogleAuthProvider,signInWithPopup,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
 getCfg().then(c=>applyBrand(c.p));
 let orders=[],audio=false,first=true,seen=new Set(),started=false;
-const T={delivery:'🛵 Delivery',pickup:'🛍 Pickup',dinein:'🍽 Dine-in'},ST={new:['NEW','bg-red-600'],accepted:['ACCEPTED','bg-blue-600'],preparing:['PREPARING','bg-amber-500'],ready:['READY','bg-green-600'],out:['OUT FOR DELIVERY','bg-purple-600']};
+const T={delivery:'🛵 Delivery',pickup:'🛍 Pickup',dinein:'🍽 Dine-in',bulk:'📦 BULK'},ST={new:['NEW','bg-red-600'],accepted:['ACCEPTED','bg-blue-600'],preparing:['PREPARING','bg-amber-500'],ready:['READY','bg-green-600'],out:['OUT FOR DELIVERY','bg-purple-600']};
 const fmt=t=>new Date(t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 function card(o){const st=ST[o.status]||['',''];return`<div class="bg-slate-800 rounded-2xl p-4 border-l-8 ${o.status==='new'?'border-red-500 animate-pulse':'border-orange-500'}"><div class="flex justify-between items-center"><div class="text-4xl font-black">#${o.orderNo}</div><span class="${st[1]} px-3 py-1 rounded-full text-sm font-black">${st[0]}</span></div><div class="text-lg font-bold mt-1">${T[o.type]||o.type} · ${esc(o.name)} ${o.table?'· Table '+esc(o.table):''}</div><div class="text-orange-300 font-black text-xl"><i class="far fa-clock mr-1"></i>${fmt(o.scheduledFor)}</div><div class="text-slate-300 mt-1">${(o.items||[]).map(i=>esc(i.name)+' ×'+i.qty).join(', ')}</div></div>`}
 function render(){const now=Date.now(),act=orders.filter(o=>!['completed','cancelled'].includes(o.status)).sort((a,b)=>a.scheduledFor-b.scheduledFor);

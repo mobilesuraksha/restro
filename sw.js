@@ -1,4 +1,4 @@
-const CACHE_NAME = "rk-system-v7";
+const CACHE_NAME = "rk-system-v8";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -34,26 +34,18 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-
-  // Do not intercept Firebase, CDN, or other cross-origin requests.
+  // Firebase/CDN/cross-origin ko mat chhedo.
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-
+  // Stale-while-revalidate: cache se turant dikhao, background me naya le aao.
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(async () => {
-        const cached = await caches.match(request);
-        if (cached) return cached;
-        if (request.mode === "navigate") {
-          return (await caches.match("./index.html")) || Response.error();
-        }
-        return Response.error();
-      })
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
+      const net = fetch(request).then((res) => { if (res && res.ok) cache.put(request, res.clone()); return res; }).catch(() => null);
+      if (cached) { event.waitUntil(net); return cached; }
+      const res = await net;
+      if (res) return res;
+      if (request.mode === "navigate") return (await cache.match("./index.html")) || Response.error();
+      return Response.error();
+    })
   );
 });

@@ -40,3 +40,10 @@ The current demo PIN is `12345` in `admin.html`. It is visible in browser source
 
 ## Booking mode
 Admin → Booking Settings controls online booking. Restaurant QR Only requires the current restaurant QR token, and Firestore Rules independently reject a booking without the matching token. The private token is not exposed in public settings. All Bookings OFF blocks customer-created bookings. OTP verification is not enabled. TV announcements play a beep first, then Hindi speech.
+
+## v8 — Bulk Advance Order, Sweets/Restaurant, manual km, fast load
+- **Bulk Advance Order** (`order.html?when=bulk`): sirf shop par aakar, pickup only. Admin → Delivery & Logo me bulk ON/OFF, kitne ghante pehle, minimum order ₹, advance % set hota hai. Qty customer khud type karta hai (sweets ke liye 0.5 kg bhi).
+- **Indian Sweets / Restaurant**: har product me section + unit (plate/kg/pcs/box). Order page par Sab / Sweets / Restaurant chips; bulk me "Dono".
+- **Manual km**: Table, Order, Advance, Bulk — sabme km khud likhein. `0` = sirf restaurant/shop ke andar (radius meter me set hota hai, default 150 m). "Koi limit nahi" tick = kahin se bhi.
+- **Fast loading**: settings/menu turant cache se dikhte hain, background me refresh; service worker stale-while-revalidate (cache `rk-system-v8`).
+- Naye `firestore.rules` zaroor publish karein (order type `bulk`).
