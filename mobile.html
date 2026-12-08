@@ -126,19 +126,31 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+        import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
         // FIREBASE CONFIG
         const firebaseConfig = {
-            apiKey: "AIzaSyAVZfBaUEQxszbuDXsoFJ6uW2_5XqBulRE",
-            authDomain: "waiting-9617c.firebaseapp.com",
-            projectId: "waiting-9617c",
-            storageBucket: "waiting-9617c.firebasestorage.app",
-            messagingSenderId: "698708284819",
-            appId: "1:698708284819:web:3732cf42140cba84494466"
-        };
+  apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ",
+  authDomain: "restaurant-waiting.firebaseapp.com",
+  projectId: "restaurant-waiting",
+  storageBucket: "restaurant-waiting.firebasestorage.app",
+  messagingSenderId: "119262626333",
+  appId: "1:119262626333:web:e51d2685a1b0918b103cf4",
+  measurementId: "G-6HZFX3BW0J"
+};
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        await getRedirectResult(auth).catch(console.error);
+        if (!auth.currentUser) { await signInWithRedirect(auth, provider); throw new Error('Redirecting to Google login'); }
+        const signedInUser = auth.currentUser;
+        const authNote = document.createElement('p');
+        authNote.className = 'text-center text-xs text-green-700 font-bold mt-3';
+        authNote.textContent = `Logged in: ${signedInUser.email}`;
+        document.querySelector('#searchCard .p-8').appendChild(authNote);
 
         // --- PWA INSTALLATION LOGIC ---
         if ('serviceWorker' in navigator) {
@@ -181,7 +193,7 @@
             btn.disabled = true;
             btn.classList.add('opacity-75');
 
-            const q = query(collection(db, "guests"), where("phone", "==", phoneInput));
+            const q = query(collection(db, "guests"), where("uid", "==", signedInUser.uid), where("phone", "==", phoneInput));
 
             onSnapshot(q, (snapshot) => {
                 if (snapshot.empty) {

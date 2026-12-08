@@ -132,20 +132,32 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, query, onSnapshot, orderBy } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+        import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
         // FIREBASE CONFIGURATION (Exact Keys Provided)
         const firebaseConfig = {
-            apiKey: "AIzaSyAVZfBaUEQxszbuDXsoFJ6uW2_5XqBulRE",
-            authDomain: "waiting-9617c.firebaseapp.com",
-            projectId: "waiting-9617c",
-            storageBucket: "waiting-9617c.firebasestorage.app",
-            messagingSenderId: "698708284819",
-            appId: "1:698708284819:web:3732cf42140cba84494466"
-        };
+  apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ",
+  authDomain: "restaurant-waiting.firebaseapp.com",
+  projectId: "restaurant-waiting",
+  storageBucket: "restaurant-waiting.firebasestorage.app",
+  messagingSenderId: "119262626333",
+  appId: "1:119262626333:web:e51d2685a1b0918b103cf4",
+  measurementId: "G-6HZFX3BW0J"
+};
 
         // Initialize App
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const ADMIN_EMAIL = 'CHANGE_TO_YOUR_ADMIN_GMAIL@gmail.com';
+        await getRedirectResult(auth).catch(console.error);
+        if (!auth.currentUser) { await signInWithRedirect(auth, provider); throw new Error('Redirecting to Google login'); }
+        if ((auth.currentUser.email || '').toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+          document.body.innerHTML = '<div style="padding:40px;text-align:center;font: bold 20px Arial">Unauthorized Google account. Please sign in with restaurant admin Gmail.</div>';
+          throw new Error('Unauthorized TV account');
+        }
 
         // --- AUDIO SYSTEM ---
         const synth = window.speechSynthesis;
