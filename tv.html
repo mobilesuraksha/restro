@@ -180,17 +180,44 @@
             document.getElementById('startOverlay').style.opacity = '0';
             setTimeout(() => document.getElementById('startOverlay').style.display = 'none', 500);
             audioEnabled = true;
-            announce("Welcome to Ram Kishan's Sweets and Restaurant");
+            announce("राम किशन स्वीट्स एंड रेस्टोरेंट में आपका स्वागत है।");
         });
 
-        function announce(text) {
+        async function playAnnouncementBeep() {
+            // A short, clear two-tone chime before every spoken call.
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            if (ctx.state === 'suspended') await ctx.resume();
+            const now = ctx.currentTime;
+            [880, 1175].forEach((frequency, index) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = frequency;
+                gain.gain.setValueAtTime(0.0001, now + index * 0.16);
+                gain.gain.exponentialRampToValueAtTime(0.22, now + index * 0.16 + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.16 + 0.14);
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.start(now + index * 0.16);
+                osc.stop(now + index * 0.16 + 0.16);
+            });
+            await new Promise(resolve => setTimeout(resolve, 420));
+            await ctx.close();
+        }
+
+        async function announce(text) {
             if (!audioEnabled) return;
-            synth.cancel(); // Stop any current speech
-            
+            synth.cancel();
+            await playAnnouncementBeep();
             const utterance = new SpeechSynthesisUtterance(text);
-            utterance.rate = 0.85; // Slightly slower for clarity
+            utterance.lang = 'hi-IN';
+            utterance.rate = 0.88;
             utterance.pitch = 1;
             utterance.volume = 1;
+            const voices = synth.getVoices();
+            const hindiVoice = voices.find(v => /^hi(-|_)/i.test(v.lang)) || voices.find(v => /hindi/i.test(v.name));
+            if (hindiVoice) utterance.voice = hindiVoice;
             synth.speak(utterance);
         }
 
@@ -219,7 +246,7 @@
                     if (d.status === 'called') {
                         updateBigScreen(d);
                         // Trigger Audio Announcement
-                        const message = `Token Number ${d.token}, ${d.name}, please proceed to Table ${d.table}`;
+                        const message = `टोकन नंबर ${d.token}। ${d.name} जी, कृपया टेबल नंबर ${d.table} पर आइए।`;
                         announce(message);
                     }
                 }
