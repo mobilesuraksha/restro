@@ -44,6 +44,13 @@
     </style>
 </head>
 <body class="flex items-center justify-center p-4">
+    <button id="customerLogout" type="button" class="fixed top-3 right-3 z-50 bg-white text-slate-700 border border-orange-200 shadow-md rounded-full px-4 py-2 text-xs font-extrabold"><i class="fas fa-right-from-bracket mr-1"></i> Logout</button>
+
+    <!-- Quick tracking shortcut: stays visible while customer is booking -->
+    <a href="mobile.html" aria-label="Track your booking" class="fixed right-3 top-1/2 -translate-y-1/2 z-40 bg-slate-900 hover:bg-orange-600 text-white rounded-2xl shadow-xl px-3 py-4 flex flex-col items-center gap-2 transition-colors">
+        <i class="fas fa-location-crosshairs text-xl"></i>
+        <span class="text-xs font-extrabold [writing-mode:vertical-rl]">TRACK BOOKING</span>
+    </a>
 
     <div class="glass-card w-full max-w-[480px] rounded-[2rem] overflow-hidden fade-in-up relative border border-white/50">
         
@@ -148,7 +155,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
-        import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
+        import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
         const firebaseConfig = {
   apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ",
@@ -164,6 +171,7 @@
         const auth = getAuth(app);
         await setPersistence(auth, browserLocalPersistence);
         const signedInUser = await new Promise(resolve => onAuthStateChanged(auth, resolve, () => resolve(null)));
+        document.getElementById('customerLogout').addEventListener('click', async () => { await signOut(auth); window.location.replace('index.html'); });
         if (!signedInUser) { window.location.replace('mobile.html?next=booking'); throw new Error('Redirecting to customer login'); }
         const loginNote = document.createElement('div');
         loginNote.className = 'mx-8 mt-4 p-3 rounded-xl bg-green-50 text-green-800 text-xs font-bold';
@@ -237,13 +245,20 @@
                     `,
                     icon: 'success',
                     confirmButtonText: 'Great!',
+                    showDenyButton: true,
+                    denyButtonText: 'Track Booking',
+                    denyButtonColor: '#0f172a',
                     confirmButtonColor: '#ea580c',
                     buttonsStyling: false,
                     customClass: {
                         confirmButton: 'bg-slate-900 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:bg-slate-800 transition'
                     }
-                }).then(() => {
-                    location.reload();
+                }).then((result) => {
+                    if (result.isDenied) {
+                        window.location.href = 'mobile.html';
+                    } else {
+                        window.location.href = 'index.html';
+                    }
                 });
 
             } catch (error) {

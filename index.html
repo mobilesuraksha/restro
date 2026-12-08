@@ -1,1 +1,44 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=mobile.html"><title>Ram Kishan's Customer Login</title></head><body><p>Opening secure customer login… <a href="mobile.html">Continue</a></p><script>location.replace('mobile.html');</script></body></html>
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer Home | Ram Kishan's</title><meta name="theme-color" content="#ea580c">
+<link rel="manifest" href="manifest_user.json">
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gradient(#ea580c .5px,transparent .5px);background-size:24px 24px}.brand{font-family:'Playfair Display',serif}.card{transition:.25s}.card:hover{transform:translateY(-5px);box-shadow:0 18px 35px -15px #ea580c55}
+</style></head>
+<body class="min-h-screen flex flex-col items-center justify-center p-5">
+<div id="loginScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-orange-50 to-amber-100 flex items-center justify-center p-5">
+ <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center">
+  <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 text-white text-4xl flex items-center justify-center mx-auto shadow-lg">🍽️</div>
+  <h1 class="brand text-3xl font-bold mt-5 text-slate-900">Ram Kishan's</h1><p class="text-orange-600 text-xs font-extrabold tracking-[.25em] mt-1">SWEETS & RESTAURANT</p>
+  <p class="text-slate-500 text-sm mt-6 mb-5">Login once with Google to book your token or track your booking.</p>
+  <button id="googleLogin" class="w-full bg-slate-900 text-white rounded-xl py-4 font-bold"><i class="fab fa-google mr-2"></i> Continue with Google</button>
+  <p id="loginError" class="text-red-600 text-xs mt-3"></p><p class="text-slate-400 text-xs mt-4">Your login stays saved on this device.</p>
+ </div>
+</div>
+<main id="customerHome" class="hidden w-full max-w-4xl">
+ <header class="text-center mb-9"><div class="w-20 h-20 rounded-full bg-gradient-to-br from-orange-500 to-red-600 text-white text-3xl flex items-center justify-center mx-auto shadow-xl"><i class="fas fa-utensils"></i></div>
+ <h1 class="brand text-4xl font-bold text-slate-900 mt-5">Ram Kishan's</h1><p class="text-orange-600 text-xs font-extrabold tracking-[.3em] mt-2">SWEETS & RESTAURANT</p><p class="text-slate-500 mt-3">Welcome! What would you like to do today?</p></header>
+ <section class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+  <a href="entry.html" class="card bg-white rounded-3xl p-7 shadow-xl border border-orange-100 text-center"><div class="w-16 h-16 rounded-2xl bg-orange-100 text-orange-600 text-3xl flex items-center justify-center mx-auto"><i class="fas fa-ticket-alt"></i></div><h2 class="text-2xl font-extrabold text-slate-800 mt-5">Book Token</h2><p class="text-slate-500 text-sm mt-2">Join the waiting list and get your token</p><span class="inline-block mt-5 bg-orange-600 text-white rounded-xl px-6 py-3 font-bold">Book Now <i class="fas fa-arrow-right ml-2"></i></span></a>
+  <a href="mobile.html" class="card bg-white rounded-3xl p-7 shadow-xl border border-blue-100 text-center"><div class="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 text-3xl flex items-center justify-center mx-auto"><i class="fas fa-search-location"></i></div><h2 class="text-2xl font-extrabold text-slate-800 mt-5">Track Booking</h2><p class="text-slate-500 text-sm mt-2">Check your token and live waiting status</p><span class="inline-block mt-5 bg-slate-900 text-white rounded-xl px-6 py-3 font-bold">Track Now <i class="fas fa-arrow-right ml-2"></i></span></a>
+ </section>
+ <section class="mt-7 bg-white rounded-2xl shadow-lg border border-orange-100 p-5 text-center"><h3 class="font-bold text-slate-800">Scan to open Customer Portal</h3><p class="text-xs text-slate-500 mt-1">Scan this QR code with your phone camera</p><div id="customerQr" class="inline-block mt-3 p-3 border rounded-xl"></div></section>
+ <div class="text-center mt-8"><button id="signOut" class="text-xs text-slate-400 underline">Logout</button></div>
+</main>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js';
+import{getAuth,GoogleAuthProvider,signInWithPopup,setPersistence,browserLocalPersistence,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
+const firebaseConfig={apiKey:'AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ',authDomain:'restaurant-waiting.firebaseapp.com',projectId:'restaurant-waiting',storageBucket:'restaurant-waiting.firebasestorage.app',messagingSenderId:'119262626333',appId:'1:119262626333:web:e51d2685a1b0918b103cf4',measurementId:'G-6HZFX3BW0J'};
+const app=initializeApp(firebaseConfig),auth=getAuth(app);const login=document.getElementById('loginScreen'),home=document.getElementById('customerHome'),btn=document.getElementById('googleLogin');
+try{await setPersistence(auth,browserLocalPersistence)}catch(e){document.getElementById('loginError').textContent=e.message}
+onAuthStateChanged(auth,user=>{login.classList.toggle('hidden',!!user);home.classList.toggle('hidden',!user)});
+btn.addEventListener('click',async()=>{btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin mr-2"></i> Connecting…';try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){document.getElementById('loginError').textContent=e.message;btn.disabled=false;btn.innerHTML='<i class="fab fa-google mr-2"></i> Continue with Google'}});
+document.getElementById('signOut').addEventListener('click',()=>signOut(auth));
+if(document.getElementById('customerQr') && window.QRCode){new QRCode(document.getElementById('customerQr'),{text:new URL('./index.html',location.href).href,width:144,height:144,correctLevel:QRCode.CorrectLevel.H});}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
