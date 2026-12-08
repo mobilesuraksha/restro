@@ -256,7 +256,7 @@
                 }
 
                 // Populate Waiting List (Max 5 items to fit screen)
-                if (guest.status === 'waiting') {
+                if (guest.status === 'waiting' && !(guest.reserveFor && guest.reserveFor > Date.now() + 30*60000)) {
                     // Determine Icon based on Area
                     let areaIcon = '🏠';
                     if(guest.area === 'AC Hall') areaIcon = '❄️';

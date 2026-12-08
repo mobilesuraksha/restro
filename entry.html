@@ -156,6 +156,12 @@
                 </label>
             </div>
 
+            <div class="bg-white border border-orange-100 rounded-2xl p-3 shadow-sm space-y-2">
+                <div class="flex gap-2 text-sm font-bold"><button type="button" id="tNow" class="flex-1 rounded-xl py-2 bg-slate-900 text-white">Abhi (Waiting Token)</button><button type="button" id="tLater" class="flex-1 rounded-xl py-2 border">Baad ke liye Reserve</button></div>
+                <input type="datetime-local" id="cWhen" class="hidden w-full border rounded-xl p-3 font-bold">
+                <div id="locNote" class="text-xs text-slate-500"></div>
+            </div>
+
             <button id="btnJoin" class="w-full bg-slate-900 text-white py-4 rounded-xl font-bold text-lg shadow-xl shadow-slate-900/20 hover:bg-slate-800 active:scale-[0.98] transition-all flex items-center justify-center gap-3 group">
                 <span>Get My Token</span>
                 <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
@@ -230,6 +236,16 @@
         // --- PWA LOGIC (Optional if you want to install this on tablet) ---
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker unavailable:', err));
 
+
+        // --- LOCATION GATE + ADVANCE TABLE RESERVATION ---
+        const C = await import('./common.js');
+        const cfgX = await C.getCfg(); let reserve = false, posX = null, distX = null;
+        const setT = r => { reserve = r; document.getElementById('cWhen').classList.toggle('hidden', !r); document.getElementById('tNow').className = 'flex-1 rounded-xl py-2 ' + (!r ? 'bg-slate-900 text-white' : 'border'); document.getElementById('tLater').className = 'flex-1 rounded-xl py-2 ' + (r ? 'bg-slate-900 text-white' : 'border'); };
+        document.getElementById('tNow').onclick = () => setT(false); document.getElementById('tLater').onclick = () => setT(true);
+        if (cfgX.s.tableOn === false) { document.querySelector('.glass-card').innerHTML = '<div class="p-8 text-center"><div class="text-4xl mb-3">🔒</div><h2 class="text-xl font-extrabold">Table booking abhi band hai</h2><a href="index.html" class="inline-block mt-5 bg-slate-900 text-white px-5 py-3 rounded-xl font-bold">Home</a></div>'; throw new Error('table booking off'); }
+        const lim = cfgX.s.bookingKm || 0;
+        if (C.hasLoc(cfgX.p) && lim > 0) { try { posX = await C.getPos(); distX = C.km(cfgX.p.lat, cfgX.p.lng, posX.lat, posX.lng); document.getElementById('locNote').textContent = `Aap ${distX} km door ho (booking limit ${lim} km).`; } catch (err) { document.getElementById('locNote').textContent = err.message; } }
+
         // --- UI LOGIC ---
         window.updatePax = (change) => {
             const el = document.getElementById('cPax');
@@ -258,6 +274,9 @@
             const isBaby = document.getElementById('isBaby').checked;
 
             // Validate
+            if (C.hasLoc(cfgX.p) && lim > 0) { if (distX == null) return showToast('Booking ke liye location allow karein', 'warning'); if (distX > lim) return showToast(`Aap ${distX} km door ho, limit ${lim} km hai`, 'error'); }
+            const whenMs = reserve ? new Date(document.getElementById('cWhen').value).getTime() : 0;
+            if (reserve && (!whenMs || whenMs < Date.now() + 15 * 60000)) return showToast('Kam se kam 15 minute baad ka time chuniye', 'warning');
             if (!name) return showToast('Please enter your name', 'warning');
             if (!phone || phone.length !== 10) return showToast('Enter a valid 10-digit mobile number', 'warning');
 
@@ -279,7 +298,8 @@
                     isBirthday: isBday, babyChair: isBaby,
                     token, status: 'waiting', table: '', bookingMode: currentBookingSettings.mode,
                     qrAccessToken: suppliedQrToken,
-                    createdAt: serverTimestamp()
+                    createdAt: serverTimestamp(),
+                    reserveFor: reserve ? whenMs : null, distanceKm: distX, lat: posX ? posX.lat : null, lng: posX ? posX.lng : null
                 });
 
                 // Success Alert

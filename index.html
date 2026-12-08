@@ -6,10 +6,10 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<style>
+
+<style>/* safelist */ .hidden-safe{display:none}
 body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gradient(#ea580c .5px,transparent .5px);background-size:24px 24px}.brand{font-family:'Playfair Display',serif}.card{transition:.25s}.card:hover{transform:translateY(-5px);box-shadow:0 18px 35px -15px #ea580c55}
-</style></head>
+</style><script>tailwind.config={safelist:["orange","purple","green","amber","blue","red"].flatMap(c=>["bg-"+c+"-100","text-"+c+"-600","border-"+c+"-100"])}</script></head>
 <body class="min-h-screen flex flex-col items-center justify-center p-5">
 <div id="loginScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-orange-50 to-amber-100 flex items-center justify-center p-5">
  <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center">
@@ -21,24 +21,36 @@ body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gra
  </div>
 </div>
 <main id="customerHome" class="hidden w-full max-w-4xl">
- <header class="text-center mb-9"><div class="w-20 h-20 rounded-full bg-gradient-to-br from-orange-500 to-red-600 text-white text-3xl flex items-center justify-center mx-auto shadow-xl"><i class="fas fa-utensils"></i></div>
- <h1 class="brand text-4xl font-bold text-slate-900 mt-5">Ram Kishan's</h1><p class="text-orange-600 text-xs font-extrabold tracking-[.3em] mt-2">SWEETS & RESTAURANT</p><p class="text-slate-500 mt-3">Welcome! What would you like to do today?</p></header>
- <section class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-  <a href="entry.html" class="card bg-white rounded-3xl p-7 shadow-xl border border-orange-100 text-center"><div class="w-16 h-16 rounded-2xl bg-orange-100 text-orange-600 text-3xl flex items-center justify-center mx-auto"><i class="fas fa-ticket-alt"></i></div><h2 class="text-2xl font-extrabold text-slate-800 mt-5">Book Token</h2><p class="text-slate-500 text-sm mt-2">Join the waiting list and get your token</p><span class="inline-block mt-5 bg-orange-600 text-white rounded-xl px-6 py-3 font-bold">Book Now <i class="fas fa-arrow-right ml-2"></i></span></a>
-  <a href="mobile.html" class="card bg-white rounded-3xl p-7 shadow-xl border border-blue-100 text-center"><div class="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 text-3xl flex items-center justify-center mx-auto"><i class="fas fa-search-location"></i></div><h2 class="text-2xl font-extrabold text-slate-800 mt-5">Track Booking</h2><p class="text-slate-500 text-sm mt-2">Check your token and live waiting status</p><span class="inline-block mt-5 bg-slate-900 text-white rounded-xl px-6 py-3 font-bold">Track Now <i class="fas fa-arrow-right ml-2"></i></span></a>
- </section>
- <section class="mt-7 bg-white rounded-2xl shadow-lg border border-orange-100 p-5 text-center"><h3 class="font-bold text-slate-800">Scan to open Customer Portal</h3><p class="text-xs text-slate-500 mt-1">Scan this QR code with your phone camera</p><div id="customerQr" class="inline-block mt-3 p-3 border rounded-xl"></div></section>
+ <header class="text-center mb-6"><img id="brandLogo" class="hidden w-20 h-20 rounded-full object-cover mx-auto shadow-xl"><div id="logoFallback" class="w-20 h-20 rounded-full bg-gradient-to-br from-orange-500 to-red-600 text-white text-3xl flex items-center justify-center mx-auto shadow-xl"><i class="fas fa-utensils"></i></div>
+ <h1 id="brandName" class="brand text-4xl font-bold text-slate-900 mt-4">Ram Kishan's</h1><p id="brandTag" class="text-orange-600 text-xs font-extrabold tracking-[.3em] mt-2">SWEETS & RESTAURANT</p></header>
+ <div class="bg-white rounded-2xl border border-orange-100 shadow p-4 mb-5 text-sm flex flex-wrap items-center gap-3 justify-between"><div id="locMsg" class="text-slate-600">Location check ho rahi hai…</div><button id="btnLoc" class="bg-slate-900 text-white rounded-xl px-4 py-2 font-bold text-xs"><i class="fas fa-location-crosshairs mr-1"></i> Meri Location</button></div>
+ <section id="cards" class="grid grid-cols-1 sm:grid-cols-2 gap-5"></section>
  <div class="text-center mt-8"><button id="signOut" class="text-xs text-slate-400 underline">Logout</button></div>
 </main>
 <script type="module">
-import{initializeApp}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js';
-import{getAuth,GoogleAuthProvider,signInWithPopup,setPersistence,browserLocalPersistence,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
-const firebaseConfig={apiKey:'AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ',authDomain:'restaurant-waiting.firebaseapp.com',projectId:'restaurant-waiting',storageBucket:'restaurant-waiting.firebasestorage.app',messagingSenderId:'119262626333',appId:'1:119262626333:web:e51d2685a1b0918b103cf4',measurementId:'G-6HZFX3BW0J'};
-const app=initializeApp(firebaseConfig),auth=getAuth(app);const login=document.getElementById('loginScreen'),home=document.getElementById('customerHome'),btn=document.getElementById('googleLogin');
-try{await setPersistence(auth,browserLocalPersistence)}catch(e){document.getElementById('loginError').textContent=e.message}
-onAuthStateChanged(auth,user=>{login.classList.toggle('hidden',!!user);home.classList.toggle('hidden',!user)});
-btn.addEventListener('click',async()=>{btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin mr-2"></i> Connecting…';try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){document.getElementById('loginError').textContent=e.message;btn.disabled=false;btn.innerHTML='<i class="fab fa-google mr-2"></i> Continue with Google'}});
-document.getElementById('signOut').addEventListener('click',()=>signOut(auth));
-if(document.getElementById('customerQr') && window.QRCode){new QRCode(document.getElementById('customerQr'),{text:new URL('./index.html',location.href).href,width:144,height:144,correctLevel:QRCode.CorrectLevel.H});}
+import{db,auth,esc,km,getPos,getCfg,hasLoc,maxSlab,applyBrand}from'./common.js';
+import{GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
+import{doc,getDoc}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
+const login=document.getElementById('loginScreen'),home=document.getElementById('customerHome'),btn=document.getElementById('googleLogin');
+let cfg=null,review=null,pos=null,dist=null;
+const within=lim=>!hasLoc(cfg.p)||lim===0?true:(dist!=null&&dist<=lim);
+const reason=lim=>!hasLoc(cfg.p)||lim===0?'':(dist==null?'Location allow karein':`Aap ${dist} km door ho (limit ${lim} km)`);
+function cards(){const{s}=cfg,L=[];const dl=maxSlab(s);
+ L.push({t:'Table Book Karein',d:'Waiting token ya baad ke liye table reserve',i:'fa-ticket-alt',c:'orange',h:'entry.html',on:s.tableOn,ok:within(s.bookingKm),why:reason(s.bookingKm)});
+ L.push({t:'Advance Order',d:'Pehle se order karein, time chunein',i:'fa-calendar-check',c:'purple',h:'order.html?when=later',on:s.orderOn&&s.advanceOn,ok:within(s.advanceKm),why:reason(s.advanceKm)});
+ L.push({t:'Ghar Se Order',d:`Home delivery (${dl} km tak)`,i:'fa-motorcycle',c:'green',h:'order.html?mode=delivery',on:s.orderOn&&s.deliveryOn,ok:!hasLoc(cfg.p)||(dist!=null&&dist<=dl),why:dist==null?'Location allow karein':`Aap ${dist} km door ho (delivery ${dl} km tak)`});
+ L.push({t:'Order Now',d:'Pickup ya Dine-in order',i:'fa-bag-shopping',c:'amber',h:'order.html',on:s.orderOn&&(s.pickupOn||s.dineinOn),ok:within(s.orderKm),why:reason(s.orderKm)});
+ L.push({t:'Status Track',d:'Table token aur order ka live status',i:'fa-search-location',c:'blue',h:'mobile.html',on:true,ok:true});
+ if(review)L.push({t:'Google Review',d:'Apna feedback Google par likhein',i:'fa-google',c:'red',h:review,on:true,ok:true,ext:true,brand:true});
+ document.getElementById('cards').innerHTML=L.filter(x=>x.on).map(x=>x.ok?`<a href="${esc(x.h)}" ${x.ext?'target="_blank" rel="noopener"':''} class="card bg-white rounded-3xl p-6 shadow-xl border border-${x.c}-100 text-center"><div class="w-14 h-14 rounded-2xl bg-${x.c}-100 text-${x.c}-600 text-2xl flex items-center justify-center mx-auto"><i class="${x.brand?'fab':'fas'} ${x.i}"></i></div><h2 class="text-xl font-extrabold text-slate-800 mt-4">${x.t}</h2><p class="text-slate-500 text-sm mt-1">${x.d}</p></a>`:`<div class="bg-slate-100 rounded-3xl p-6 text-center opacity-70"><div class="w-14 h-14 rounded-2xl bg-slate-200 text-slate-400 text-2xl flex items-center justify-center mx-auto"><i class="fas fa-lock"></i></div><h2 class="text-xl font-extrabold text-slate-500 mt-4">${x.t}</h2><p class="text-red-600 text-xs font-bold mt-1">${esc(x.why)}</p></div>`).join('')}
+async function locate(){const m=document.getElementById('locMsg');m.textContent='Location dhoondh rahe hain…';try{pos=await getPos();dist=hasLoc(cfg.p)?km(cfg.p.lat,cfg.p.lng,pos.lat,pos.lng):null;m.innerHTML=dist!=null?`📍 Aap restaurant se <b>${dist} km</b> door ho.`:'📍 Location mil gayi.'}catch(e){m.textContent=e.message}cards()}
+async function init(){cfg=await getCfg();applyBrand(cfg.p);if(cfg.p.logo)document.getElementById('logoFallback').classList.add('hidden');document.getElementById('brandTag').textContent=(cfg.p.tagline||'').toUpperCase();
+ try{const r=await getDoc(doc(db,'settings','publicReview'));if(r.exists()){const d=r.data();if(d.enabled&&/^https:\/\//.test(d.reviewUrl||''))review=d.reviewUrl}}catch(e){}
+ cards();if(hasLoc(cfg.p))locate();else document.getElementById('locMsg').textContent='Restaurant ne abhi location set nahi ki.'}
+let started=false;
+onAuthStateChanged(auth,u=>{login.classList.toggle('hidden',!!u);home.classList.toggle('hidden',!u);if(u&&!started){started=true;init()}});
+btn.addEventListener('click',async()=>{btn.disabled=true;try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){document.getElementById('loginError').textContent=e.message;btn.disabled=false}});
+document.getElementById('btnLoc').onclick=locate;document.getElementById('signOut').onclick=()=>signOut(auth);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-</script></body></html>
+</script>
+</body></html>

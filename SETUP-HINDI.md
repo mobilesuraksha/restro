@@ -18,3 +18,12 @@
 - `rishabhsisodiya86@gmail.com` replace karna mandatory hai.
 - Firestore Rules aur database fields ko deployed code ke saath verify karein.
 - Google login ke liye internet required hai.
+
+## Naya (v7) setup
+1. `firestore.rules` ko Firebase Console > Firestore > Rules me publish karein (orders, products, settings ke naye rules).
+2. Admin > **Delivery & Logo**: restaurant ka naam, logo, location (GPS button), services ON/OFF, booking/advance km limit, delivery slabs 2/3/5/7/10 km + fee set karke SAVE karein.
+3. Admin > **Menu / Products**: items + photo add karein (photo browser me chhoti karke Firestore me save hoti hai, Storage ki zarurat nahi).
+4. Admin > **Orders**: naye order par beep aata hai; status Accept → Banana → Ready → Delivery → Delivered.
+5. `tvorder.html` TV par kholein: Running aur Advance orders time ke hisab se; "CLICK TO START" dabayein (sound ke liye).
+6. Customer home par Table / Advance / Ghar se Order tabhi khulte hain jab wo admin ki set ki hui km limit ke andar ho. Google Review aur Track hamesha khule rehte hain.
+7. Note: km ki jaanch customer ke phone se hoti hai (browser GPS), isliye ye sakht security nahi, sirf practical limit hai.

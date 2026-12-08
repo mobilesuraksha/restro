@@ -95,6 +95,9 @@
                 <button onclick="nav('history')" id="nav-history" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium">
                     <i class="fas fa-history w-6 group-hover:scale-110 transition"></i> History Log
                 </button>
+                <button onclick="nav('orders')" id="nav-orders" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-bag-shopping w-6"></i> Orders <span id="badgeOrd" class="ml-auto bg-red-100 text-red-700 py-0.5 px-2 rounded-full text-xs font-bold">0</span></button>
+                <button onclick="nav('menu')" id="nav-menu" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-burger w-6"></i> Menu / Products</button>
+                <button onclick="nav('service')" id="nav-service" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium"><i class="fas fa-motorcycle w-6"></i> Delivery & Logo</button>
                 <button onclick="nav('settings')" id="nav-settings" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium">
                     <i class="fas fa-sliders w-6"></i> Booking Settings
                 </button>
@@ -115,6 +118,7 @@
                     <h2 id="pageTitle" class="text-xl font-bold text-gray-800">Dashboard Overview</h2>
                 </div>
                 <div class="flex items-center gap-4">
+                    <a href="tvorder.html" target="_blank" class="hidden md:flex items-center gap-2 text-xs font-bold text-sky-600 bg-sky-50 px-3 py-1.5 rounded-lg"><i class="fas fa-tv"></i> Order TV</a>
                     <a href="tv.html" target="_blank" class="hidden md:flex items-center gap-2 text-xs font-bold text-orange-600 bg-orange-50 px-3 py-1.5 rounded-lg hover:bg-orange-100 transition">
                         <i class="fas fa-tv"></i> Open TV
                     </a>
@@ -283,6 +287,10 @@
                     </div>
                 </div>
 
+                <div id="view-orders" class="hidden fade-view"></div>
+                <div id="view-menu" class="hidden fade-view"></div>
+                <div id="view-service" class="hidden fade-view"></div>
+
             </div>
         </main>
     </div>
@@ -366,21 +374,12 @@
 
         // --- 2. NAVIGATION & UI ---
         window.nav = (viewId) => {
-            // Hide all views
-            ['dashboard', 'queue', 'floor', 'history', 'settings'].forEach(v => {
-                document.getElementById('view-'+v).classList.add('hidden');
-                document.getElementById('nav-'+v).classList.remove('bg-orange-50', 'text-orange-700');
-            });
-
-            // Show selected
+            document.querySelectorAll('[id^="view-"]').forEach(e => e.classList.add('hidden'));
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('bg-orange-50', 'text-orange-700'));
             document.getElementById('view-'+viewId).classList.remove('hidden');
-            document.getElementById('nav-'+viewId).classList.add('bg-orange-50', 'text-orange-700');
-            
-            // Update Title
-            const titles = { 'dashboard': 'Overview', 'queue': 'Live Waitlist', 'floor': 'Floor Management', 'history': 'Daily Log', 'settings': 'Booking Settings' };
-            document.getElementById('pageTitle').innerText = titles[viewId];
-
-            // Close sidebar on mobile
+            const nb = document.getElementById('nav-'+viewId); nb.classList.add('bg-orange-50', 'text-orange-700');
+            const titles = { 'dashboard': 'Overview', 'queue': 'Live Waitlist', 'floor': 'Floor Management', 'history': 'Daily Log', 'settings': 'Booking Settings', 'orders': 'Orders', 'menu': 'Menu / Products', 'service': 'Delivery, Location & Logo' };
+            document.getElementById('pageTitle').innerText = titles[viewId] || viewId;
             if(window.innerWidth < 768) document.getElementById('sidebar').classList.add('-translate-x-full');
         };
 
@@ -511,6 +510,7 @@
             let prefs = [];
             if(g.area) prefs.push(`<i class="fas fa-map-marker-alt text-gray-400"></i> ${g.area}`);
             if(g.preference && g.preference !== 'Regular') prefs.push(`<i class="fas fa-utensils text-gray-400"></i> ${g.preference}`);
+            if(g.reserveFor) prefs.push(`<span class="text-blue-600 font-bold text-xs">📅 ${new Date(g.reserveFor).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</span>`);
             if(g.isBirthday) prefs.push(`<span class="text-pink-500 font-bold text-xs">🎂 Bday</span>`);
             if(g.babyChair) prefs.push(`<span class="text-indigo-500 font-bold text-xs">👶 Chair</span>`);
 
@@ -690,5 +690,6 @@
         };
 
     </script>
+<script type="module" src="admin-ext.js"></script>
 </body>
 </html>

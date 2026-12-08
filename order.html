@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Order</title><meta name="theme-color" content="#ea580c">
+<script src="https://cdn.tailwindcss.com"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script></head>
+<body class="bg-slate-50 pb-28" style="font-family:Inter,system-ui,sans-serif">
+<header class="bg-gradient-to-r from-orange-600 to-red-600 text-white p-4 flex items-center gap-3 sticky top-0 z-30"><a href="index.html"><i class="fas fa-arrow-left"></i></a><img id="brandLogo" class="w-9 h-9 rounded-full bg-white object-cover hidden"><b id="brandName" class="flex-1">Menu</b><a href="mobile.html" class="text-xs bg-white/20 rounded-full px-3 py-1">Track</a></header>
+<section class="p-3 space-y-3 max-w-xl mx-auto">
+<div class="bg-white rounded-2xl p-3 border text-sm"><div id="locMsg" class="text-slate-600">Location check ho rahi hai…</div><button id="btnLoc" class="mt-2 bg-slate-900 text-white rounded-lg px-3 py-2 text-xs font-bold"><i class="fas fa-location-crosshairs mr-1"></i> Meri Live Location lo</button></div>
+<div class="grid grid-cols-3 gap-2" id="modes"></div>
+<div class="bg-white rounded-2xl p-3 border flex gap-2 text-sm font-bold"><button data-w="now" class="when flex-1 rounded-xl py-2 border">Abhi</button><button data-w="later" class="when flex-1 rounded-xl py-2 border">Advance (baad me)</button></div>
+<div id="schedBox" class="hidden bg-white rounded-2xl p-3 border"><label class="text-xs font-bold text-slate-500">Date & Time</label><input id="sched" type="datetime-local" class="w-full border rounded-xl p-3 mt-1 font-bold"></div>
+<input id="search" placeholder="Dish khojein…" class="w-full border rounded-xl p-3 bg-white">
+<div id="menu" class="space-y-4"></div></section>
+<div id="cartBar" class="hidden fixed bottom-0 inset-x-0 z-40 p-3"><button id="btnCart" class="w-full max-w-xl mx-auto flex justify-between bg-slate-900 text-white rounded-2xl px-5 py-4 font-black shadow-2xl"><span id="cartCount"></span><span id="cartTotal"></span></button></div>
+<div id="sheet" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end"><div class="bg-white w-full max-w-xl mx-auto rounded-t-3xl p-5 max-h-[92vh] overflow-y-auto space-y-3">
+<div class="flex justify-between items-center"><h2 class="font-black text-xl">Checkout</h2><button id="closeSheet" class="text-2xl">×</button></div>
+<div id="cartLines" class="text-sm divide-y"></div>
+<input id="cName" placeholder="Aapka naam" class="w-full border rounded-xl p-3 font-bold"><input id="cPhone" type="tel" maxlength="10" placeholder="Mobile (10 digit)" class="w-full border rounded-xl p-3 font-bold">
+<textarea id="cAddr" placeholder="Poora delivery address / landmark" class="hidden w-full border rounded-xl p-3 font-bold" rows="2"></textarea>
+<input id="cTable" placeholder="Table number (agar pata ho)" class="hidden w-full border rounded-xl p-3 font-bold">
+<textarea id="cNote" placeholder="Note (kam teekha, no onion…)" class="w-full border rounded-xl p-3" rows="1"></textarea>
+<label class="flex items-start gap-2 text-sm font-bold bg-blue-50 rounded-xl p-3"><input id="cLive" type="checkbox" class="mt-1 accent-orange-600"> Order ke saath meri LIVE location bhi share karein (restaurant ko aap tak pahunchne me madad)</label>
+<div class="text-sm bg-slate-50 rounded-xl p-3 space-y-1"><div class="flex justify-between"><span>Subtotal</span><b id="tSub"></b></div><div class="flex justify-between"><span>Delivery</span><b id="tFee"></b></div><div class="flex justify-between text-lg"><span>Total</span><b id="tTot" class="text-orange-600"></b></div><div class="text-xs text-slate-500">Payment: cash / counter par (delivery par COD)</div></div>
+<div id="chkMsg" class="text-sm text-red-600 font-bold"></div><button id="btnPlace" class="w-full bg-orange-600 text-white rounded-xl py-4 font-black text-lg">Order Confirm Karein</button></div></div>
+<script type="module">
+import{db,auth,esc,km,getPos,getCfg,hasLoc,slabFor,maxSlab,applyBrand,userReady}from'./common.js';
+import{collection,onSnapshot,addDoc,serverTimestamp}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
+const user=await userReady();if(!user)location.replace('index.html');
+const{p,s}=await getCfg();applyBrand(p);
+const qs=new URLSearchParams(location.search);let mode=qs.get('mode')||'',when=qs.get('when')==='later'?'later':'now',pos=null,dist=null,products=[],cart={};
+const money=n=>'₹'+Number(n||0).toFixed(0);
+const MODES=[['delivery','fa-motorcycle','Ghar Delivery',s.deliveryOn],['pickup','fa-bag-shopping','Pickup',s.pickupOn],['dinein','fa-chair','Dine-in',s.dineinOn]].filter(m=>m[3]);
+if(!MODES.find(m=>m[0]===mode))mode=MODES[0]?.[0]||'pickup';
+function limitKm(){return when==='later'?s.advanceKm:(mode==='dinein'?s.bookingKm:s.orderKm)}
+function check(){const sub=total();let fee=0;
+ if(!s.orderOn)return{ok:false,msg:'Abhi online order band hai.'};
+ if(when==='later'&&!s.advanceOn)return{ok:false,msg:'Advance order abhi band hai.'};
+ const need=hasLoc(p);
+ if(mode==='delivery'){ if(!pos)return{ok:false,msg:'Delivery ke liye apni location do.'};
+  if(need){const sl=slabFor(s,dist);if(!sl)return{ok:false,msg:`Aap ${dist} km door ho. Delivery sirf ${maxSlab(s)} km tak hai.`};fee=(s.freeAbove>0&&sub>=s.freeAbove)?0:sl.fee;}
+  if(sub<s.minOrder)return{ok:false,msg:`Delivery ke liye minimum order ${money(s.minOrder)} hai.`,fee};
+ }else{const L=limitKm();if(need&&L>0){if(!pos)return{ok:false,msg:'Order ke liye apni location do.'};if(dist>L)return{ok:false,msg:`Aap ${dist} km door ho. Limit ${L} km hai.`}}}
+ if(when==='later'){const t=new Date(document.getElementById('sched').value).getTime();if(!t)return{ok:false,msg:'Advance order ka date/time chuniye.',fee};if(t<Date.now()+s.advanceLeadMin*60000)return{ok:false,msg:`Kam se kam ${s.advanceLeadMin} minute baad ka time chuniye.`,fee}}
+ return{ok:true,fee,msg:''};}
+function total(){return products.reduce((a,x)=>a+(cart[x.id]||0)*x.price,0)}
+function renderTop(){document.getElementById('modes').innerHTML=MODES.map(m=>`<button data-m="${m[0]}" class="rounded-2xl p-3 border text-xs font-black ${mode===m[0]?'bg-orange-600 text-white border-orange-600':'bg-white'}"><i class="fas ${m[1]} text-xl block mb-1"></i>${m[2]}</button>`).join('');
+ document.querySelectorAll('.when').forEach(b=>{const on=b.dataset.w===when;b.className='when flex-1 rounded-xl py-2 border '+(on?'bg-slate-900 text-white':'bg-white')});
+ document.getElementById('schedBox').classList.toggle('hidden',when!=='later');
+ document.getElementById('cAddr').classList.toggle('hidden',mode!=='delivery');document.getElementById('cTable').classList.toggle('hidden',mode!=='dinein');
+ const m=document.getElementById('locMsg');
+ if(!hasLoc(p))m.textContent='Restaurant ne abhi location set nahi ki — order kar sakte hain.';
+ else if(!pos)m.textContent='Distance check ke liye location allow karein.';
+ else{const c=check();m.innerHTML=`Aap restaurant se <b>${dist} km</b> door ho. `+(c.ok?'<span class="text-green-600 font-bold">✔ Order ho sakta hai</span>':`<span class="text-red-600 font-bold">${esc(c.msg)}</span>`)}
+ const n=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('cartBar').classList.toggle('hidden',!n);document.getElementById('cartCount').textContent=n+' item';document.getElementById('cartTotal').textContent=money(total())+'  →';}
+function renderMenu(){const q=document.getElementById('search').value.toLowerCase();const by={};
+ products.filter(x=>x.available!==false&&(x.name||'').toLowerCase().includes(q)).forEach(x=>(by[x.category||'Others']??=[]).push(x));
+ document.getElementById('menu').innerHTML=Object.keys(by).sort().map(c=>`<div><h3 class="font-black text-slate-700 mb-2">${esc(c)}</h3><div class="space-y-2">`+by[c].map(x=>`<div class="bg-white rounded-2xl p-3 border flex gap-3 items-center">${x.image?`<img src="${x.image}" class="w-20 h-20 rounded-xl object-cover">`:'<div class="w-20 h-20 rounded-xl bg-orange-100 flex items-center justify-center text-3xl">🍛</div>'}<div class="flex-1 min-w-0"><div class="font-bold"><span class="inline-block w-3 h-3 border-2 ${x.veg===false?'border-red-600':'border-green-600'} mr-1 align-middle"><span class="block w-1 h-1 m-[2px] rounded-full ${x.veg===false?'bg-red-600':'bg-green-600'}"></span></span>${esc(x.name)}</div><div class="text-xs text-slate-500 truncate">${esc(x.desc||'')}</div><div class="font-black text-orange-600">${money(x.price)}</div></div>${cart[x.id]?`<div class="flex items-center gap-2"><button data-d="${x.id}" class="w-8 h-8 rounded-lg bg-orange-100 font-black">−</button><b>${cart[x.id]}</b><button data-a="${x.id}" class="w-8 h-8 rounded-lg bg-orange-600 text-white font-black">+</button></div>`:`<button data-a="${x.id}" class="bg-orange-600 text-white rounded-xl px-4 py-2 font-bold text-sm">ADD</button>`}</div>`).join('')+'</div></div>').join('')||'<p class="text-center text-slate-400 p-8">Abhi menu me koi item nahi hai.</p>';}
+document.getElementById('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,d=b.dataset.d;if(a)cart[a]=(cart[a]||0)+1;if(d){cart[d]=(cart[d]||1)-1;if(cart[d]<=0)delete cart[d]}renderMenu();renderTop();});
+document.getElementById('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){mode=b.dataset.m;renderTop()}});
+document.querySelectorAll('.when').forEach(b=>b.onclick=()=>{when=b.dataset.w;renderTop()});
+document.getElementById('sched').addEventListener('change',renderTop);document.getElementById('search').addEventListener('input',renderMenu);
+const sd=new Date(Date.now()+(s.advanceLeadMin+5)*60000);sd.setMinutes(sd.getMinutes()-sd.getTimezoneOffset());document.getElementById('sched').min=sd.toISOString().slice(0,16);
+async function locate(){const m=document.getElementById('locMsg');m.textContent='Location dhoondh rahe hain…';try{pos=await getPos();dist=hasLoc(p)?km(p.lat,p.lng,pos.lat,pos.lng):null}catch(e){m.textContent=e.message;return}renderTop()}
+document.getElementById('btnLoc').onclick=locate;
+onSnapshot(collection(db,'products'),sn=>{products=sn.docs.map(d=>({id:d.id,...d.data()}));renderMenu();renderTop()},e=>{document.getElementById('menu').innerHTML=`<p class="text-red-600 p-4">Menu load nahi hua (${esc(e.code)}). Firestore rules check karein.</p>`});
+function openSheet(){const c=check();document.getElementById('cartLines').innerHTML=products.filter(x=>cart[x.id]).map(x=>`<div class="flex justify-between py-1"><span>${esc(x.name)} × ${cart[x.id]}</span><b>${money(x.price*cart[x.id])}</b></div>`).join('');
+ document.getElementById('tSub').textContent=money(total());document.getElementById('tFee').textContent=mode==='delivery'?money(c.fee||0):'—';document.getElementById('tTot').textContent=money(total()+(mode==='delivery'?c.fee||0:0));document.getElementById('chkMsg').textContent=c.ok?'':c.msg;
+ document.getElementById('cName').value||(document.getElementById('cName').value=user.displayName||'');document.getElementById('sheet').classList.remove('hidden');}
+document.getElementById('btnCart').onclick=openSheet;document.getElementById('closeSheet').onclick=()=>document.getElementById('sheet').classList.add('hidden');
+document.getElementById('btnPlace').onclick=async()=>{const c=check(),g=id=>document.getElementById(id).value.trim();document.getElementById('chkMsg').textContent=c.ok?'':c.msg;if(!c.ok)return;
+ const name=g('cName'),phone=g('cPhone').replace(/\D/g,''),addr=g('cAddr');
+ if(!name)return Swal.fire('Naam likhein','','warning');if(phone.length!==10)return Swal.fire('10 digit mobile number likhein','','warning');if(mode==='delivery'&&addr.length<5)return Swal.fire('Delivery address likhein','','warning');
+ let live=document.getElementById('cLive').checked;if(live&&!pos){try{pos=await getPos();dist=hasLoc(p)?km(p.lat,p.lng,pos.lat,pos.lng):null}catch(e){live=false}}
+ const items=products.filter(x=>cart[x.id]).map(x=>({id:x.id,name:x.name,price:x.price,qty:cart[x.id]}));const fee=mode==='delivery'?c.fee:0,sub=total();
+ const sched=when==='later'?new Date(document.getElementById('sched').value).getTime():Date.now();
+ const b=document.getElementById('btnPlace');b.disabled=true;b.textContent='Bhej rahe hain…';
+ try{await addDoc(collection(db,'orders'),{uid:user.uid,email:user.email,name,phone,type:mode,items,subtotal:sub,deliveryFee:fee,total:sub+fee,address:mode==='delivery'?addr:'',table:mode==='dinein'?g('cTable'):'',note:g('cNote'),lat:pos?pos.lat:null,lng:pos?pos.lng:null,distanceKm:dist,shareLive:live,scheduledFor:sched,isAdvance:when==='later',payment:mode==='delivery'?'COD':'Counter',status:'new',orderNo:Math.floor(1000+Math.random()*9000),createdAt:serverTimestamp()});
+  await Swal.fire({icon:'success',title:'Order mil gaya!',text:'Status track karne ke liye Track page khulega.',timer:1800,showConfirmButton:false});location.href='mobile.html';
+ }catch(e){b.disabled=false;b.textContent='Order Confirm Karein';document.getElementById('chkMsg').textContent='Order nahi gaya ('+(e.code||e.message)+')'}};
+renderTop();locate();
+</script></body></html>

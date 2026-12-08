@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV Orders</title>
+<script src="https://cdn.tailwindcss.com"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"></head>
+<body class="h-screen flex flex-col bg-slate-900 text-white overflow-hidden" style="font-family:Inter,system-ui,sans-serif">
+<div id="login" class="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center"><div class="bg-white text-slate-900 rounded-3xl p-8 w-80 text-center"><h2 class="text-2xl font-black">TV Orders Login</h2><button id="gbtn" class="w-full bg-orange-600 text-white rounded-xl py-3 mt-4 font-bold">Admin Google Login</button><p id="lerr" class="text-red-600 text-xs mt-2"></p></div></div>
+<div id="start" class="fixed inset-0 z-40 bg-black/90 flex flex-col items-center justify-center cursor-pointer hidden"><i class="fas fa-play text-6xl text-orange-500"></i><h1 class="text-3xl font-bold mt-4">CLICK TO START (sound on)</h1></div>
+<header class="h-20 flex items-center justify-between px-8 border-b border-orange-900/50"><div class="flex items-center gap-3"><img id="brandLogo" class="w-12 h-12 rounded-full object-cover hidden"><h1 id="brandName" class="text-3xl font-bold">Orders</h1></div><div id="clock" class="text-3xl font-black"></div></header>
+<main class="flex-1 grid grid-cols-2 min-h-0">
+<section class="border-r border-slate-700 flex flex-col min-h-0"><h2 class="p-4 text-2xl font-black text-orange-400 bg-slate-800"><i class="fas fa-fire mr-2"></i>RUNNING ORDERS <span id="nRun"></span></h2><div id="run" class="p-4 space-y-3 overflow-y-auto flex-1"></div></section>
+<section class="flex flex-col min-h-0"><h2 class="p-4 text-2xl font-black text-sky-400 bg-slate-800"><i class="fas fa-calendar-clock mr-2"></i>ADVANCE ORDERS (time ke hisab se) <span id="nAdv"></span></h2><div id="adv" class="p-4 space-y-3 overflow-y-auto flex-1"></div></section></main>
+<script type="module">
+import{db,auth,ADMIN_EMAIL,esc,getCfg,applyBrand}from'./common.js';
+import{collection,onSnapshot,query,orderBy}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
+import{GoogleAuthProvider,signInWithPopup,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
+getCfg().then(c=>applyBrand(c.p));
+let orders=[],audio=false,first=true,seen=new Set(),started=false;
+const T={delivery:'🛵 Delivery',pickup:'🛍 Pickup',dinein:'🍽 Dine-in'},ST={new:['NEW','bg-red-600'],accepted:['ACCEPTED','bg-blue-600'],preparing:['PREPARING','bg-amber-500'],ready:['READY','bg-green-600'],out:['OUT FOR DELIVERY','bg-purple-600']};
+const fmt=t=>new Date(t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+function card(o){const st=ST[o.status]||['',''];return`<div class="bg-slate-800 rounded-2xl p-4 border-l-8 ${o.status==='new'?'border-red-500 animate-pulse':'border-orange-500'}"><div class="flex justify-between items-center"><div class="text-4xl font-black">#${o.orderNo}</div><span class="${st[1]} px-3 py-1 rounded-full text-sm font-black">${st[0]}</span></div><div class="text-lg font-bold mt-1">${T[o.type]||o.type} · ${esc(o.name)} ${o.table?'· Table '+esc(o.table):''}</div><div class="text-orange-300 font-black text-xl"><i class="far fa-clock mr-1"></i>${fmt(o.scheduledFor)}</div><div class="text-slate-300 mt-1">${(o.items||[]).map(i=>esc(i.name)+' ×'+i.qty).join(', ')}</div></div>`}
+function render(){const now=Date.now(),act=orders.filter(o=>!['completed','cancelled'].includes(o.status)).sort((a,b)=>a.scheduledFor-b.scheduledFor);
+ const adv=act.filter(o=>o.isAdvance&&o.scheduledFor>now+3600000),run=act.filter(o=>!adv.includes(o));
+ document.getElementById('run').innerHTML=run.map(card).join('')||'<p class="text-slate-500 text-xl p-6">Koi running order nahi</p>';
+ document.getElementById('adv').innerHTML=adv.map(card).join('')||'<p class="text-slate-500 text-xl p-6">Koi advance order nahi</p>';
+ document.getElementById('nRun').textContent='('+run.length+')';document.getElementById('nAdv').textContent='('+adv.length+')';}
+function speak(t){if(!audio)return;try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.frequency.value=880;o.connect(c.destination);o.start();o.stop(c.currentTime+.3);setTimeout(()=>{const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';speechSynthesis.speak(u)},400)}catch(e){}}
+function listen(){if(started)return;started=true;
+ onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc')),sn=>{orders=sn.docs.map(d=>({id:d.id,...d.data()}));
+  orders.forEach(o=>{if(!seen.has(o.id)){seen.add(o.id);if(!first&&o.status==='new')speak('नया ऑर्डर आया है, नंबर '+o.orderNo)}});first=false;render()},e=>{document.getElementById('run').innerHTML=`<p class="text-red-400 p-4">Error: ${esc(e.code)}</p>`})}
+onAuthStateChanged(auth,u=>{const l=document.getElementById('login');if(!u){l.classList.remove('hidden');return}
+ if((u.email||'').toLowerCase()!==ADMIN_EMAIL.toLowerCase()){document.getElementById('lerr').textContent='Ye Gmail authorized nahi hai.';return}
+ l.classList.add('hidden');document.getElementById('start').classList.remove('hidden');listen()});
+document.getElementById('gbtn').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>document.getElementById('lerr').textContent=e.message);
+document.getElementById('start').onclick=e=>{audio=true;e.currentTarget.classList.add('hidden')};
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});render()},30000);document.getElementById('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+</script></body></html>
