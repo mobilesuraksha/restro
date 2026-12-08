@@ -170,6 +170,13 @@
             else { loginLayer.classList.remove('hidden'); }
           }, error => { document.getElementById('customerLoginError').textContent = error.message; });
         });
+        const loginParams = new URLSearchParams(location.search);
+        if (loginParams.get('next') === 'booking') {
+            const bookingUrl = new URL('entry.html', location.href);
+            if (loginParams.get('qr')) bookingUrl.searchParams.set('qr', loginParams.get('qr'));
+            window.location.replace(bookingUrl.href);
+        }
+
         const nav = document.createElement('div');
         nav.className = 'w-full max-w-md flex gap-2 mb-4';
         nav.innerHTML = `<a href="entry.html" class="flex-1 text-center bg-orange-600 text-white rounded-xl p-3 font-bold">Book Token</a><span class="flex-1 text-center bg-green-100 text-green-800 rounded-xl p-3 font-bold">Track Booking</span>`;

@@ -12,6 +12,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
@@ -93,6 +94,9 @@
                 </button>
                 <button onclick="nav('history')" id="nav-history" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium">
                     <i class="fas fa-history w-6 group-hover:scale-110 transition"></i> History Log
+                </button>
+                <button onclick="nav('settings')" id="nav-settings" class="nav-item w-full flex items-center px-4 py-3 text-gray-600 rounded-xl hover:bg-orange-50 hover:text-orange-700 transition group font-medium">
+                    <i class="fas fa-sliders w-6"></i> Booking Settings
                 </button>
             </nav>
 
@@ -241,13 +245,51 @@
                     </div>
                 </div>
 
+                <div id="view-settings" class="hidden fade-view space-y-5">
+                    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+                        <h3 class="text-lg font-extrabold text-slate-800">Booking Access Control</h3>
+                        <p class="text-sm text-slate-500 mt-1">Choose where customers are allowed to start a booking.</p>
+                        <div class="grid md:grid-cols-3 gap-3 mt-5">
+                            <button onclick="saveBookingMode('online')" class="border rounded-xl p-4 text-left hover:border-orange-500"><b>Online Booking ON</b><p class="text-xs text-slate-500 mt-1">Customers can book from anywhere.</p></button>
+                            <button onclick="saveBookingMode('qr')" class="border rounded-xl p-4 text-left hover:border-orange-500"><b>Restaurant QR Only</b><p class="text-xs text-slate-500 mt-1">A valid restaurant QR is required.</p></button>
+                            <button onclick="saveBookingMode('off')" class="border rounded-xl p-4 text-left hover:border-red-500"><b>All Bookings OFF</b><p class="text-xs text-slate-500 mt-1">Temporarily stop new bookings.</p></button>
+                        </div>
+                        <div class="mt-5 rounded-xl bg-slate-50 p-4"><div class="text-xs uppercase font-bold text-slate-500">Current Mode</div><div id="currentBookingMode" class="text-lg font-extrabold text-orange-600 mt-1">Loading…</div><p id="bookingModeHint" class="text-sm text-slate-500 mt-1"></p></div>
+                    </div>
+                    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+                        <div class="flex items-center gap-2">
+                            <i class="fab fa-google text-red-500 text-xl"></i>
+                            <h3 class="font-extrabold text-slate-800">Google Review Settings</h3>
+                        </div>
+                        <p class="text-sm text-slate-500 mt-1">Add your restaurant's Google review link. Customers will see a clickable review button and QR code on the booking page.</p>
+                        <label for="googleReviewUrl" class="block text-xs font-bold text-slate-600 mt-4 mb-2">Google Review URL</label>
+                        <input id="googleReviewUrl" type="url" placeholder="https://g.page/r/your-review-link/review" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-orange-500">
+                        <label class="flex items-center gap-3 mt-4 text-sm font-bold text-slate-700">
+                            <input id="googleReviewEnabled" type="checkbox" class="w-4 h-4 accent-orange-600">
+                            Show Google Review on customer booking page
+                        </label>
+                        <div class="flex flex-wrap items-center gap-3 mt-4">
+                            <button onclick="saveGoogleReviewSettings()" class="bg-orange-600 hover:bg-orange-700 text-white rounded-xl px-5 py-3 text-sm font-bold">Save Review Settings</button>
+                            <span id="googleReviewSaveStatus" class="text-xs text-slate-500"></span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-3">Tip: Copy the review link from your Google Business Profile → Ask for reviews. Changes appear on the customer page automatically.</p>
+                    </div>
+                    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+                        <h3 class="font-extrabold text-slate-800">Restaurant Booking QR</h3><p class="text-sm text-slate-500 mt-1">Print and place this QR at the restaurant entrance or tables. It opens the booking page with a protected access token.</p>
+                        <div id="bookingQr" class="inline-block bg-white p-3 border rounded-xl mt-4"></div>
+                        <p id="bookingQrUrl" class="text-xs text-slate-500 break-all mt-3"></p>
+                        <button onclick="rotateBookingQr()" class="mt-4 bg-slate-900 text-white rounded-xl px-4 py-3 text-sm font-bold">Generate New QR</button>
+                        <p class="text-xs text-amber-700 mt-3">Generating a new QR invalidates the old printed QR. Use only if the old QR is shared outside.</p>
+                    </div>
+                </div>
+
             </div>
         </main>
     </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp, getDocs, where } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp, getDocs, where, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -325,7 +367,7 @@
         // --- 2. NAVIGATION & UI ---
         window.nav = (viewId) => {
             // Hide all views
-            ['dashboard', 'queue', 'floor', 'history'].forEach(v => {
+            ['dashboard', 'queue', 'floor', 'history', 'settings'].forEach(v => {
                 document.getElementById('view-'+v).classList.add('hidden');
                 document.getElementById('nav-'+v).classList.remove('bg-orange-50', 'text-orange-700');
             });
@@ -335,7 +377,7 @@
             document.getElementById('nav-'+viewId).classList.add('bg-orange-50', 'text-orange-700');
             
             // Update Title
-            const titles = { 'dashboard': 'Overview', 'queue': 'Live Waitlist', 'floor': 'Floor Management', 'history': 'Daily Log' };
+            const titles = { 'dashboard': 'Overview', 'queue': 'Live Waitlist', 'floor': 'Floor Management', 'history': 'Daily Log', 'settings': 'Booking Settings' };
             document.getElementById('pageTitle').innerText = titles[viewId];
 
             // Close sidebar on mobile
@@ -344,6 +386,54 @@
 
         window.toggleSidebar = () => {
             document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        };
+
+        // --- BOOKING MODE SETTINGS ---
+        const bookingSettingsRef = doc(db, 'settings', 'booking');
+        let bookingSettings = { mode: 'online', qrToken: '' };
+        function renderBookingSettings() {
+            const labels = { online: 'Online Booking ON', qr: 'Restaurant QR Only', off: 'All Bookings OFF' };
+            const hints = { online: 'Customers may start bookings from anywhere.', qr: 'Only customers opening the booking page with the current restaurant QR token can book.', off: 'New customer bookings are disabled.' };
+            const el = document.getElementById('currentBookingMode');
+            if (el) { el.textContent = labels[bookingSettings.mode] || labels.online; document.getElementById('bookingModeHint').textContent = hints[bookingSettings.mode] || hints.online; }
+            const url = new URL('./entry.html', location.href); if (bookingSettings.qrToken) url.searchParams.set('qr', bookingSettings.qrToken);
+            const urlEl = document.getElementById('bookingQrUrl'); if (urlEl) urlEl.textContent = url.href;
+            const qrEl = document.getElementById('bookingQr'); if (qrEl && window.QRCode && bookingSettings.qrToken) { qrEl.innerHTML = ''; new QRCode(qrEl, { text: url.href, width: 190, height: 190, correctLevel: QRCode.CorrectLevel.H }); }
+        }
+        onSnapshot(bookingSettingsRef, snap => { bookingSettings = snap.exists() ? { mode: snap.data().mode || 'online', qrToken: snap.data().qrToken || '' } : { mode: 'online', qrToken: '' }; renderBookingSettings(); }, err => showFirebaseError(err, 'Booking settings'));
+        window.saveBookingMode = async mode => { try { const token = bookingSettings.qrToken || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`); await setDoc(bookingSettingsRef, { mode, qrToken: token, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || '' }, { merge: true }); await setDoc(doc(db, 'settings', 'publicBooking'), { mode, updatedAt: serverTimestamp() }, { merge: true }); Swal.fire('Saved', 'Booking mode updated successfully.', 'success'); } catch (e) { showFirebaseError(e, 'Save booking mode'); } };
+        window.rotateBookingQr = async () => { try { const token = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; await setDoc(bookingSettingsRef, { mode: 'qr', qrToken: token, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || '' }, { merge: true }); await setDoc(doc(db, 'settings', 'publicBooking'), { mode: 'qr', updatedAt: serverTimestamp() }, { merge: true }); Swal.fire('New QR generated', 'The previous QR token is now invalid. Booking mode is set to Restaurant QR Only.', 'success'); } catch (e) { showFirebaseError(e, 'Generate QR'); } };
+
+        // --- GOOGLE REVIEW SETTINGS ---
+        const googleReviewSettingsRef = doc(db, 'settings', 'publicReview');
+        onSnapshot(googleReviewSettingsRef, snap => {
+            const cfg = snap.exists() ? snap.data() : {};
+            const urlInput = document.getElementById('googleReviewUrl');
+            const enabledInput = document.getElementById('googleReviewEnabled');
+            if (urlInput && document.activeElement !== urlInput) urlInput.value = cfg.reviewUrl || '';
+            if (enabledInput) enabledInput.checked = cfg.enabled === true;
+        }, err => showFirebaseError(err, 'Google review settings'));
+        window.saveGoogleReviewSettings = async () => {
+            const reviewUrl = document.getElementById('googleReviewUrl').value.trim();
+            const enabled = document.getElementById('googleReviewEnabled').checked;
+            const status = document.getElementById('googleReviewSaveStatus');
+            if (enabled && !/^https:\/\/((www\.)?google\.[^\s]+|g\.page\/[^\s]+|maps\.app\.goo\.gl\/[^\s]+)/i.test(reviewUrl)) {
+                status.textContent = 'Enter a valid Google review URL before enabling.';
+                status.className = 'text-xs text-red-600';
+                return;
+            }
+            try {
+                await setDoc(googleReviewSettingsRef, {
+                    reviewUrl, enabled,
+                    updatedAt: serverTimestamp(),
+                    updatedBy: auth.currentUser?.email || ''
+                }, { merge: true });
+                status.textContent = 'Saved successfully. Customer page will update automatically.';
+                status.className = 'text-xs text-green-700';
+            } catch (e) {
+                status.textContent = e.message || 'Could not save settings.';
+                status.className = 'text-xs text-red-600';
+            }
         };
 
         // --- 3. DATA LISTENERS ---

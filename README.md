@@ -6,6 +6,7 @@
 - `admin.html` — manager dashboard, queue and table management
 - `mobile.html` — customer status lookup
 - `tv.html` — live TV queue display
+- `firestore.rules` — secure rules including booking-mode enforcement
 - `sw.js` — PWA service worker
 
 ## Deploy
@@ -18,12 +19,14 @@ The pages are connected to the Firebase project configured in each HTML file and
 
 The app code cannot change Firebase Console security rules. If Firestore is still in locked/production mode, the admin, registration and customer lookup pages will show `permission-denied` and cannot read/write data.
 
-In Firebase Console, open **Firestore Database → Rules** and configure rules that match your intended authentication and access model. Do not use unrestricted public read/write rules for a live restaurant: anyone could read customer phone numbers, change queue statuses, or delete bookings. This version does not implement Firebase Authentication, so its client-side PIN (`12345`) is only a screen lock and is not secure authorization. Before live use, add Firebase Authentication and server-enforced rules (or a trusted backend).
+In Firebase Console, open **Firestore Database → Rules** and configure rules that match your intended authentication and access model. Do not use unrestricted public read/write rules for a live restaurant: anyone could read customer phone numbers, change queue statuses, or delete bookings. This build uses Firebase Authentication. Admin actions are restricted by the configured admin email in Firestore Rules. Apply the supplied rules in Firebase Console before live use.
 
 ## First-time setup
 1. Create the Firestore database in the same Firebase project.
 2. Add tables from **Admin → Floor Plan → Add New Table**. A guest can only be assigned when at least one free table exists.
-3. Test a booking from `entry.html`, confirm it appears in Admin, then check the phone number from `mobile.html`.
+3. In Admin → Booking Settings choose Online, Restaurant QR Only, or All Bookings OFF.
+4. For QR Only, print the QR shown in Admin → Booking Settings and place it inside the restaurant. The booking page validates its token against Firestore.
+5. Test a booking from the QR, confirm it appears in Admin, then check the phone number from `mobile.html`.
 4. Open `tv.html` and tap **Click to Start Display** once to enable spoken announcements.
 
 ## Troubleshooting
@@ -34,3 +37,6 @@ In Firebase Console, open **Firestore Database → Rules** and configure rules t
 
 ## Admin screen lock
 The current demo PIN is `12345` in `admin.html`. It is visible in browser source and must not be treated as real security.
+
+## Booking mode
+Admin → Booking Settings controls online booking. Restaurant QR Only requires the current restaurant QR token, and Firestore Rules independently reject a booking without the matching token. The private token is not exposed in public settings. All Bookings OFF blocks customer-created bookings. OTP verification is not enabled. TV announcements play a beep first, then Hindi speech.

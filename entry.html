@@ -13,6 +13,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <style>
         body { 
@@ -66,6 +67,21 @@
         </div>
 
         <div class="p-8 space-y-6 bg-white/50">
+
+            <!-- Google Review: admin-controlled link, direct click and scannable QR -->
+            <section id="googleReviewPanel" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 hidden">
+                <div class="flex items-center gap-2 text-slate-900 font-extrabold"><i class="fab fa-google text-red-500"></i> Enjoying your experience?</div>
+                <p class="text-xs text-slate-600 mt-1">Share your feedback on Google. It helps other guests discover us.</p>
+                <div class="flex flex-col sm:flex-row items-center gap-3 mt-3">
+                    <a id="googleReviewLink" href="#" target="_blank" rel="noopener noreferrer" class="w-full sm:flex-1 text-center rounded-xl bg-white border border-amber-200 px-4 py-3 font-extrabold text-sm text-slate-800 hover:bg-amber-100">
+                        <i class="fab fa-google mr-2 text-red-500"></i> Write a Google Review
+                    </a>
+                    <div class="text-center shrink-0">
+                        <div id="googleReviewQr" class="inline-block bg-white p-2 rounded-xl border border-amber-200"></div>
+                        <div class="text-[10px] text-slate-500 font-bold mt-1">SCAN TO REVIEW</div>
+                    </div>
+                </div>
+            </section>
 
             <div class="space-y-4">
                 <div class="relative group">
@@ -154,7 +170,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, serverTimestamp, doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
         import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -172,11 +188,44 @@
         await setPersistence(auth, browserLocalPersistence);
         const signedInUser = await new Promise(resolve => onAuthStateChanged(auth, resolve, () => resolve(null)));
         document.getElementById('customerLogout').addEventListener('click', async () => { await signOut(auth); window.location.replace('index.html'); });
-        if (!signedInUser) { window.location.replace('mobile.html?next=booking'); throw new Error('Redirecting to customer login'); }
+        if (!signedInUser) { const next = new URL('mobile.html', location.href); next.searchParams.set('next', 'booking'); if (new URLSearchParams(location.search).get('qr')) next.searchParams.set('qr', new URLSearchParams(location.search).get('qr')); window.location.replace(next.href); throw new Error('Redirecting to customer login'); }
         const loginNote = document.createElement('div');
         loginNote.className = 'mx-8 mt-4 p-3 rounded-xl bg-green-50 text-green-800 text-xs font-bold';
         loginNote.textContent = `Signed in: ${signedInUser.email} · Mobile number is required`;
         document.querySelector('.glass-card').insertBefore(loginNote, document.querySelector('.glass-card').children[1]);
+
+        // Booking access is checked against the live Firestore setting before showing the form and again on submit.
+        // Live Google Review settings configured by the restaurant admin.
+        const reviewPanel = document.getElementById('googleReviewPanel');
+        onSnapshot(doc(db, 'settings', 'publicReview'), snap => {
+            const cfg = snap.exists() ? snap.data() : {};
+            const reviewUrl = (cfg.reviewUrl || '').trim();
+            const enabled = cfg.enabled === true && /^https:\/\/((www\.)?google\.[^\s]+|g\.page\/[^\s]+|maps\.app\.goo\.gl\/[^\s]+)/i.test(reviewUrl);
+            if (!enabled) { reviewPanel.classList.add('hidden'); return; }
+            const link = document.getElementById('googleReviewLink');
+            link.href = reviewUrl;
+            reviewPanel.classList.remove('hidden');
+            const qr = document.getElementById('googleReviewQr');
+            qr.innerHTML = '';
+            if (window.QRCode) new QRCode(qr, { text: reviewUrl, width: 112, height: 112, correctLevel: QRCode.CorrectLevel.M });
+        }, err => console.warn('Google review settings unavailable:', err));
+
+        const bookingSettingsRef = doc(db, 'settings', 'publicBooking');
+        const suppliedQrToken = new URLSearchParams(location.search).get('qr') || '';
+        let currentBookingSettings = { mode: 'online', qrToken: '' };
+        async function validateBookingAccess() {
+            const snap = await getDoc(bookingSettingsRef);
+            currentBookingSettings = snap.exists() ? { mode: snap.data().mode || 'online' } : currentBookingSettings;
+            if (currentBookingSettings.mode === 'off') throw new Error('Bookings are currently closed by the restaurant.');
+            if (currentBookingSettings.mode === 'qr' && !suppliedQrToken) throw new Error('Please visit the restaurant and scan its booking QR code to book.');
+            return true;
+        }
+        try { await validateBookingAccess(); }
+        catch (e) {
+            const card = document.querySelector('.glass-card');
+            if (card) card.innerHTML = `<div class="p-8 text-center"><div class="text-4xl mb-4">🔒</div><h2 class="text-2xl font-extrabold text-slate-800">Booking Not Available</h2><p class="text-slate-500 mt-3">${e.message}</p><a href="index.html" class="inline-block mt-6 bg-slate-900 text-white px-5 py-3 rounded-xl font-bold">Back to Home</a></div>`;
+            throw e;
+        }
 
         // --- PWA LOGIC (Optional if you want to install this on tablet) ---
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker unavailable:', err));
@@ -223,11 +272,13 @@
             const token = Math.floor(100 + Math.random() * 900);
 
             try {
-                // Save to DB
+                await validateBookingAccess();
+                // Save to DB. Firestore Rules independently enforce the current booking mode and QR token.
                 await addDoc(collection(db, "guests"), {
                     name, phone, uid: signedInUser.uid, email: signedInUser.email, pax: Number(pax), area, preference: food,
                     isBirthday: isBday, babyChair: isBaby,
-                    token, status: 'waiting', table: '',
+                    token, status: 'waiting', table: '', bookingMode: currentBookingSettings.mode,
+                    qrAccessToken: suppliedQrToken,
                     createdAt: serverTimestamp()
                 });
 

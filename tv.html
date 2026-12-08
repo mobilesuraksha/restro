@@ -180,44 +180,34 @@
             document.getElementById('startOverlay').style.opacity = '0';
             setTimeout(() => document.getElementById('startOverlay').style.display = 'none', 500);
             audioEnabled = true;
-            announce("राम किशन स्वीट्स एंड रेस्टोरेंट में आपका स्वागत है।");
+            announce("Welcome to Ram Kishan's Sweets and Restaurant");
         });
-
-        async function playAnnouncementBeep() {
-            // A short, clear two-tone chime before every spoken call.
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return;
-            const ctx = new AudioCtx();
-            if (ctx.state === 'suspended') await ctx.resume();
-            const now = ctx.currentTime;
-            [880, 1175].forEach((frequency, index) => {
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.value = frequency;
-                gain.gain.setValueAtTime(0.0001, now + index * 0.16);
-                gain.gain.exponentialRampToValueAtTime(0.22, now + index * 0.16 + 0.025);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.16 + 0.14);
-                osc.connect(gain); gain.connect(ctx.destination);
-                osc.start(now + index * 0.16);
-                osc.stop(now + index * 0.16 + 0.16);
-            });
-            await new Promise(resolve => setTimeout(resolve, 420));
-            await ctx.close();
-        }
 
         async function announce(text) {
             if (!audioEnabled) return;
             synth.cancel();
-            await playAnnouncementBeep();
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = 'hi-IN';
-            utterance.rate = 0.88;
-            utterance.pitch = 1;
-            utterance.volume = 1;
-            const voices = synth.getVoices();
-            const hindiVoice = voices.find(v => /^hi(-|_)/i.test(v.lang)) || voices.find(v => /hindi/i.test(v.name));
-            if (hindiVoice) utterance.voice = hindiVoice;
+            // Short alert beep first, then the Hindi voice announcement.
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    const ctx = new AudioCtx();
+                    const oscillator = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    oscillator.type = 'sine'; oscillator.frequency.value = 880;
+                    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.28);
+                    oscillator.connect(gain); gain.connect(ctx.destination);
+                    oscillator.start(); oscillator.stop(ctx.currentTime + 0.3);
+                    await new Promise(resolve => setTimeout(resolve, 380));
+                    await ctx.close();
+                }
+            } catch (e) { console.warn('Beep unavailable:', e); }
+            const hindiText = text.startsWith('Token Number')
+                ? text.replace(/^Token Number\s+(\d+),\s*(.*?),\s*please proceed to Table\s+(.*)$/i, 'टोकन नंबर $1, $2, कृपया टेबल नंबर $3 पर आएं।')
+                : 'राम किशन स्वीट्स एंड रेस्टोरेंट में आपका स्वागत है।';
+            const utterance = new SpeechSynthesisUtterance(hindiText);
+            utterance.lang = 'hi-IN'; utterance.rate = 0.82; utterance.pitch = 1; utterance.volume = 1;
             synth.speak(utterance);
         }
 
@@ -246,7 +236,7 @@
                     if (d.status === 'called') {
                         updateBigScreen(d);
                         // Trigger Audio Announcement
-                        const message = `टोकन नंबर ${d.token}। ${d.name} जी, कृपया टेबल नंबर ${d.table} पर आइए।`;
+                        const message = `Token Number ${d.token}, ${d.name}, please proceed to Table ${d.table}`;
                         announce(message);
                     }
                 }
