@@ -285,6 +285,7 @@
                         <h3 class="font-extrabold text-slate-800">Restaurant Booking QR</h3><p class="text-sm text-slate-500 mt-1">Print and place this QR at the restaurant entrance or tables. It opens the booking page with a protected access token.</p>
                         <div id="bookingQr" class="inline-block bg-white p-3 border rounded-xl mt-4"></div>
                         <p id="bookingQrUrl" class="text-xs text-slate-500 break-all mt-3"></p>
+                        <button onclick="downloadBookingQr()" class="mt-4 mr-2 bg-orange-600 text-white rounded-xl px-4 py-3 text-sm font-bold"><i class="fas fa-download mr-1"></i> Download QR</button>
                         <button onclick="rotateBookingQr()" class="mt-4 bg-slate-900 text-white rounded-xl px-4 py-3 text-sm font-bold">Generate New QR</button>
                         <p class="text-xs text-amber-700 mt-3">Generating a new QR invalidates the old printed QR. Use only if the old QR is shared outside.</p>
                     </div>
@@ -424,7 +425,20 @@
 onSnapshot(bookingSettingsRef, snap => { bookingSettings = snap.exists() ? { mode: snap.data().mode || 'online', qrToken: snap.data().qrToken || '' } : { mode: 'online', qrToken: '' }; renderBookingSettings(); }, err => showFirebaseError(err, 'Booking settings'));
         }
         window.saveBookingMode = async mode => { try { const token = bookingSettings.qrToken || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`); await setDoc(bookingSettingsRef, { mode, qrToken: token, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || '' }, { merge: true }); await setDoc(doc(db, 'settings', 'publicBooking'), { mode, updatedAt: serverTimestamp() }, { merge: true }); Swal.fire('Saved', 'Booking mode updated successfully.', 'success'); } catch (e) { showFirebaseError(e, 'Save booking mode'); } };
-        window.rotateBookingQr = async () => { try { const token = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; await setDoc(bookingSettingsRef, { mode: 'qr', qrToken: token, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || '' }, { merge: true }); await setDoc(doc(db, 'settings', 'publicBooking'), { mode: 'qr', updatedAt: serverTimestamp() }, { merge: true }); Swal.fire('New QR generated', 'The previous QR token is now invalid. Booking mode is set to Restaurant QR Only.', 'success'); } catch (e) { showFirebaseError(e, 'Generate QR'); } };
+        window.downloadBookingQr = () => {
+            const src = document.querySelector('#bookingQr canvas');
+            if (!src) return Swal.fire('QR abhi nahi bana', 'Pehle upar se koi Booking Mode chunein, phir download karein.', 'info');
+            const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 800; c.height = 1000;
+            x.fillStyle = '#fff'; x.fillRect(0, 0, 800, 1000); x.textAlign = 'center';
+            x.fillStyle = '#c2410c'; x.font = 'bold 56px sans-serif'; x.fillText(window.SHOP?.name || "Ram Kishan's", 400, 100, 740);
+            x.imageSmoothingEnabled = false; x.drawImage(src, 80, 160, 640, 640);
+            x.fillStyle = '#0f172a'; x.font = 'bold 44px sans-serif'; x.fillText('Scan karke Table Book karein', 400, 890, 740);
+            const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'booking-qr.png'; document.body.appendChild(a); a.click(); a.remove();
+        };
+        window.rotateBookingQr = async () => {
+            const ok = await Swal.fire({ icon: 'warning', title: '⚠️ Naya QR banayein?', html: '<b style="color:#b91c1c">Purana print kiya hua QR turant band ho jayega.</b><br>Naya QR download karke dobara print aur lagana padega.<br>Booking mode bhi "Restaurant QR Only" ho jayega.', showCancelButton: true, confirmButtonText: 'Haan, naya banao', cancelButtonText: 'Nahi, rehne do', confirmButtonColor: '#dc2626', focusCancel: true });
+            if (!ok.isConfirmed) return;
+            try { const token = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; await setDoc(bookingSettingsRef, { mode: 'qr', qrToken: token, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || '' }, { merge: true }); await setDoc(doc(db, 'settings', 'publicBooking'), { mode: 'qr', updatedAt: serverTimestamp() }, { merge: true }); Swal.fire('New QR generated', 'The previous QR token is now invalid. Booking mode is set to Restaurant QR Only.', 'success'); } catch (e) { showFirebaseError(e, 'Generate QR'); } };
 
         // --- GOOGLE REVIEW SETTINGS ---
         const googleReviewSettingsRef = doc(db, 'settings', 'publicReview');
