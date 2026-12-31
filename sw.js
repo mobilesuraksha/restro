@@ -1,4 +1,4 @@
-const CACHE_NAME = "rk-system-v15";
+const CACHE_NAME = "rk-system-v16";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const APP_FILES = [
   "./report-core.js",
   "./users.js",
   "./brand.js",
+  "./passlogin.js",
   "./profile.html",
   "./manifest.json",
   "./manifest_admin.json",
