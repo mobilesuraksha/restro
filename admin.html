@@ -3,7 +3,7 @@
 <head><script src="pwa.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Portal | Ram Kishan's</title>
+    <title>Admin Portal | Hamara Restaurant</title>
     
     <link rel="manifest" href="manifest_admin.json">
     <meta name="theme-color" content="#ea580c">
@@ -59,7 +59,7 @@
                 <i class="fas fa-shield-alt"></i>
             </div>
             <h2 class="text-2xl font-bold text-gray-800 tracking-tight">Manager Login</h2>
-            <p class="text-gray-500 text-sm mb-6">Ram Kishan's Sweets & Restaurant</p>
+            <p class="text-gray-500 text-sm mb-6">Hamara Restaurant Sweets & Restaurant</p>
             
             <div class="relative">
                 <input type="password" id="pinInput" placeholder="Google se login karein" readonly class="w-full p-4 border border-gray-200 rounded-xl text-center text-sm font-bold outline-none focus:ring-2 ring-orange-500 transition-all">
@@ -78,7 +78,7 @@
             <div class="h-20 flex items-center px-6 border-b border-gray-100 bg-orange-50">
                 <div class="w-10 h-10 bg-orange-600 text-white rounded-lg flex items-center justify-center mr-3 font-bold text-lg" data-initials>RK</div>
                 <div>
-                    <h1 class="font-bold text-gray-800 leading-tight">Ram Kishan's</h1>
+                    <h1 class="font-bold text-gray-800 leading-tight">Hamara Restaurant</h1>
                     <p class="text-[10px] text-gray-500 uppercase tracking-wider font-bold">Admin Panel</p>
                 </div>
             </div>
@@ -431,7 +431,7 @@ onSnapshot(bookingSettingsRef, snap => { bookingSettings = snap.exists() ? { mod
             if (!src) return Swal.fire('QR abhi nahi bana', 'Pehle upar se koi Booking Mode chunein, phir download karein.', 'info');
             const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 800; c.height = 1000;
             x.fillStyle = '#fff'; x.fillRect(0, 0, 800, 1000); x.textAlign = 'center';
-            x.fillStyle = '#c2410c'; x.font = 'bold 56px sans-serif'; x.fillText(window.SHOP?.name || "Ram Kishan's", 400, 100, 740);
+            x.fillStyle = '#c2410c'; x.font = 'bold 56px sans-serif'; x.fillText(window.SHOP?.name || "Hamara Restaurant", 400, 100, 740);
             x.imageSmoothingEnabled = false; x.drawImage(src, 80, 160, 640, 640);
             x.fillStyle = '#0f172a'; x.font = 'bold 44px sans-serif'; x.fillText('Scan karke Table Book karein', 400, 890, 740);
             const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'booking-qr.png'; document.body.appendChild(a); a.click(); a.remove();
@@ -741,7 +741,7 @@ await addDoc(collection(db, "tables"), { name: f[0].trim(), seats: Number(f[1]),
         window.sendWA = (p, n, t) => {
             let ph = p.replace(/\D/g, '');
             if(ph.length === 10) ph = "91" + ph;
-            window.open(`https://wa.me/${ph}?text=${encodeURIComponent(`Hello ${n}, Your table ${t} is ready at ${window.SHOP?.name || "Ram Kishan's"}!`)}`, '_blank');
+            window.open(`https://wa.me/${ph}?text=${encodeURIComponent(`Hello ${n}, Your table ${t} is ready at ${window.SHOP?.name || "Hamara Restaurant"}!`)}`, '_blank');
         };
 
     </script>

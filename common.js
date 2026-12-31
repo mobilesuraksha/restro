@@ -16,7 +16,7 @@ const KMK = ['bookingKm', 'orderKm', 'advanceKm', 'bulkKm'];
 function mergeCfg(pd, sd) {
   const s0 = sd ? { ...sd } : {};
   if (sd && !sd.kmV2) KMK.forEach(k => { if (k !== 'bulkKm' && !(s0[k] > 0)) s0[k] = -1; }); // purana 0 = kahin se bhi
-  return { p: { name: "Ram Kishan's", tagline: 'Sweets & Restaurant', ...(pd || {}) }, s: { ...DEF_SVC, ...s0 } };
+  return { p: { name: "Hamara Restaurant", tagline: 'Sweets & Restaurant', ...(pd || {}) }, s: { ...DEF_SVC, ...s0 } };
 }
 const CK = 'rk_cfg_v8';
 async function fetchCfg() {

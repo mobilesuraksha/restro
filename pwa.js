@@ -12,8 +12,11 @@ addEventListener('DOMContentLoaded',()=>{
  if(!btn)return;
  show(!installed);
  btn.addEventListener('click',async()=>{
-  if(evt){const e=evt;evt=null;e.prompt();if((await e.userChoice).outcome==='accepted')show(false)}
-  else alert('Chrome menu (⋮) kholein aur "Install app" ya "Add to Home screen" dabayein.\niPhone: Safari > Share > Add to Home Screen.')});
+  // Chrome kabhi install event der se bhejta hai: 4 second tak intezar
+  if(!evt){const t=btn.innerHTML;btn.disabled=true;btn.textContent='Taiyar ho raha hai…';for(let i=0;i<16&&!evt;i++)await new Promise(r=>setTimeout(r,250));btn.disabled=false;btn.innerHTML=t}
+  if(evt){const e=evt;evt=null;e.prompt();if((await e.userChoice).outcome==='accepted')show(false);return}
+  const miss=[];for(const f of ['manifest_user.json','icon-user-192.png','icon-user-512.png','sw.js'])try{if(!(await fetch(f,{cache:'no-store'})).ok)miss.push(f)}catch(e){miss.push(f)}
+  alert(miss.length?'Ye file server par nahi mili, upload karein:\n'+miss.join('\n'):'Chrome ne abhi install ki ijazat nahi di.\n1. Purana Admin/User app phone se uninstall karein.\n2. Chrome band karke dobara kholein, page par 30 second rukein.\n3. Phir bhi na ho to menu (⋮) > "Add to Home screen" > "Install".\niPhone: Safari > Share > Add to Home Screen.')});
 });
 if(!('serviceWorker' in navigator))return;
 const had=!!navigator.serviceWorker.controller;

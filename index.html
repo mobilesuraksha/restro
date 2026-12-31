@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><link rel="apple-touch-icon" href="icon-user-192.png"><script src="pwa.js"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Customer Home | Ram Kishan's</title><meta name="theme-color" content="#ea580c">
+<title>Customer Home | Hamara Restaurant</title><meta name="theme-color" content="#ea580c">
 <link rel="manifest" href="manifest_user.json"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="modulepreload" href="common.js">
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
@@ -15,8 +15,8 @@ body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gra
 <body class="min-h-screen ">
 <div id="loginScreen" class="fixed inset-0 z-50 bg-gradient-to-br from-orange-50 to-amber-100 flex items-center justify-center p-5">
  <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center">
-  <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 text-white text-4xl flex items-center justify-center mx-auto shadow-lg">🍽️</div>
-  <h1 class="brand text-3xl font-bold mt-5 text-slate-900">Ram Kishan's</h1><p class="text-orange-600 text-xs font-extrabold tracking-[.25em] mt-1">SWEETS & RESTAURANT</p>
+  <div data-logo class="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 text-white text-4xl flex items-center justify-center mx-auto shadow-lg">🍽️</div>
+  <h1 class="brand text-3xl font-bold mt-5 text-slate-900">Hamara Restaurant</h1><p class="text-orange-600 text-xs font-extrabold tracking-[.25em] mt-1">SWEETS & RESTAURANT</p>
   <p class="text-slate-500 text-sm mt-6 mb-5">Login once with Google to book your token or track your booking.</p>
   <button id="googleLogin" class="w-full bg-slate-900 text-white rounded-xl py-4 font-bold"><i class="fab fa-google mr-2"></i> Continue with Google</button>
   <p id="loginError" class="text-red-600 text-xs mt-3"></p><p class="text-slate-400 text-xs mt-4">Your login stays saved on this device.</p>
@@ -27,7 +27,7 @@ body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gra
   <a href="profile.html" class="absolute top-4 right-4 bg-white/20 rounded-full px-4 py-2 text-xs font-extrabold"><i class="fas fa-user mr-1"></i>Profile</a>
   <img id="brandLogo" alt="" class="hidden w-24 h-24 rounded-full object-cover mx-auto ring-4 ring-white/40">
   <div id="logoFallback" class="w-24 h-24 rounded-full bg-white/20 text-4xl flex items-center justify-center mx-auto"><i class="fas fa-utensils"></i></div>
-  <h1 id="brandName" class="brand text-4xl sm:text-6xl font-bold mt-4 break-words">Ram Kishan's</h1>
+  <h1 id="brandName" class="brand text-4xl sm:text-6xl font-bold mt-4 break-words">Hamara Restaurant</h1>
   <p id="brandTag" class="text-amber-200 text-xs sm:text-sm font-extrabold tracking-[.25em] mt-2 uppercase">Sweets & Restaurant</p>
   <p id="shopAddr" class="text-sm text-orange-100 mt-3"></p>
   <button id="btnInstall" class="mt-5 bg-white text-red-700 rounded-full px-6 py-3 font-extrabold shadow-xl active:scale-95"><i class="fas fa-download mr-2"></i>App Install Karein</button>

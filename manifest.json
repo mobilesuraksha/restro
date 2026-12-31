@@ -1,6 +1,6 @@
 {
-  "name": "Ram Kishan's Status",
-  "short_name": "RK Status",
+  "name": "Restaurant Status",
+  "short_name": "Status",
   "start_url": "mobile.html",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -5,13 +5,17 @@ import{onAuthStateChanged}from'https://www.gstatic.com/firebasejs/12.8.0/firebas
 const orig=new WeakMap();let shop={},unsub=null;
 try{shop=JSON.parse(localStorage.getItem('rk_brand')||'{}')}catch(e){}
 function swap(t){const{name,tagline}=shop;
- if(name&&!t.includes(name))t=t.replace(/Ram Kishan[’']s|राम किशन/g,()=>name);
+ if(name&&!t.includes(name))t=t.replace(/Hamara Restaurant/gi,()=>name);
  if(tagline&&!t.includes(tagline))t=t.replace(/Sweets (&|and) Restaurant/gi,()=>tagline);return t}
 function text(n){if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode?.nodeName))return;const o=orig.get(n)??n.nodeValue,v=swap(o);if(v!==n.nodeValue){orig.set(n,o);n.nodeValue=v}}
 function walk(el){if(el.nodeType===3)return text(el);const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())text(n)}
 function apply(){window.SHOP=shop;walk(document.documentElement);
  if(shop.name)document.querySelectorAll('[data-initials]').forEach(e=>e.textContent=shop.name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase());
+ if(/^data:image\/|^https:\/\//.test(shop.logo||''))document.querySelectorAll('[data-logo]').forEach(e=>{const i=new Image();i.src=shop.logo;i.alt='';i.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';e.replaceChildren(i)});
  window.dispatchEvent(new Event('shop'))}
 new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(walk))).observe(document.documentElement,{childList:true,subtree:true});
 function listen(){if(unsub)return;unsub=onSnapshot(doc(db,'settings','publicProfile'),s=>{if(!s.exists())return;const{updatedAt,...p}=s.data();shop=p;try{localStorage.setItem('rk_brand',JSON.stringify(p))}catch(e){}apply()},()=>{unsub=null})}
 apply();listen();onAuthStateChanged(auth,listen);
+
+// page poora banne ke baad ek baar aur
+addEventListener('DOMContentLoaded',apply);

@@ -1,5 +1,5 @@
 {
-  "name": "My Restaurant App",
+  "name": "Restaurant App",
   "short_name": "My App",
   "start_url": "index.html",
   "display": "standalone",
