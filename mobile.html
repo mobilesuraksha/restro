@@ -235,23 +235,19 @@
             const q = query(collection(db, "guests"), where("uid", "==", signedInUser.uid), where("phone", "==", phoneInput));
 
             unsubSearch?.();
+            let wasActive = false;
             unsubSearch = onSnapshot(q, (snapshot) => {
-                if (snapshot.empty) {
-                    unsubSearch?.();
-                    alert("No active booking found. Please ask reception.");
-                    btn.innerHTML = 'Find My Token';
-                    btn.disabled = false;
-                    btn.classList.remove('opacity-75');
-                    return;
-                }
-
-                // Get Latest Entry
                 const docs = [];
-                snapshot.forEach(doc => docs.push(doc.data()));
-                docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-                
-                const data = docs[0]; 
-                updateUI(data);
+                snapshot.forEach(d => docs.push(d.data()));
+                const at = x => x.createdAt?.seconds || Date.now() / 1000;
+                const active = docs.filter(x => x.status !== 'history').sort((a, b) => at(b) - at(a));
+                if (active.length) { wasActive = true; updateUI(active[0]); return; }
+                if (wasActive) { updateUI({ status: 'history' }); return; }
+                unsubSearch?.();
+                alert("Is number par abhi koi chalu booking nahi hai.");
+                btn.innerHTML = 'Find My Token';
+                btn.disabled = false;
+                btn.classList.remove('opacity-75');
 
             }, (error) => {
                 console.error("Customer status lookup failed:", error);

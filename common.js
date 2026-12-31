@@ -23,6 +23,7 @@ async function fetchCfg() {
   const [p, s] = await Promise.all([getDoc(doc(db, 'settings', 'publicProfile')).catch(() => null), getDoc(doc(db, 'settings', 'publicService')).catch(() => null)]);
   const pd = p && p.exists() ? p.data() : null, sd = s && s.exists() ? s.data() : null;
   const strip = o => o ? JSON.parse(JSON.stringify(o, (k, v) => (v && typeof v === 'object' && 'seconds' in v && 'nanoseconds' in v) ? undefined : v)) : null;
+  try { if (pd) localStorage.setItem('rk_brand', JSON.stringify(strip(pd))); } catch (e) {}
   try { localStorage.setItem(CK, JSON.stringify({ pd: strip(pd), sd: strip(sd) })); } catch (e) {}
   return mergeCfg(pd, sd);
 }

@@ -1,5 +1,12 @@
 // App install + update: sab pages ke liye. Classic script, head me sabse pehle (install event miss na ho).
 (()=>{
+// Saved naam turant lagao taaki refresh par default naam na jhalke
+try{const p=JSON.parse(localStorage.getItem('rk_brand')||'null')||JSON.parse(localStorage.getItem('rk_cfg_v8')||'null')?.pd;
+ if(p?.name){const mo=new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(n=>{
+  if(n.nodeType!==3||/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode?.nodeName))return;
+  const o=n.nodeValue;let v=o.replace(/Hamara Restaurant/gi,()=>p.name);if(p.tagline)v=v.replace(/Sweets (&|and) Restaurant/gi,()=>p.tagline);
+  if(v!==o){n._o=o;n.nodeValue=v}})));
+ mo.observe(document.documentElement,{childList:true,subtree:true});addEventListener('DOMContentLoaded',()=>mo.disconnect())}}catch(e){}
 const me=document.currentScript,float=me.hasAttribute('data-float');
 const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 let evt=null,btn=null,box=null;
