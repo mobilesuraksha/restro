@@ -1,4 +1,4 @@
-const CACHE_NAME = "rk-system-v9";
+const CACHE_NAME = "rk-system-v10";
 const APP_FILES = [
   "./",
   "./index.html",
