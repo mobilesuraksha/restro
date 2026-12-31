@@ -34,3 +34,23 @@ exports.verifyOrder = onDocumentCreated('orders/{id}', async event => {
   const advanceDue = o.type === 'bulk' ? Math.round(subtotal * (s.bulkAdvancePct ?? 50) / 100) : 0;
   await event.data.ref.update({ items, subtotal, deliveryFee: fee, total, advanceDue, distanceKm, priceVerified: true, priceChanged: Math.abs(total - o.total) > 0.01 });
 });
+
+// Sirf admin kisi bhi account ka password set kar sakta hai
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { getAuth } = require('firebase-admin/auth');
+const ADMIN_EMAIL = 'rishabhsisodiya86@gmail.com';
+exports.setPassword = onCall(async req => {
+  const t = req.auth?.token;
+  if (!t || t.email !== ADMIN_EMAIL || t.email_verified !== true) throw new HttpsError('permission-denied', 'Sirf admin');
+  const email = String(req.data?.email || '').trim().toLowerCase(), password = String(req.data?.password || '');
+  if (!email || password.length < 8) throw new HttpsError('invalid-argument', 'Email aur 8+ akshar ka password chahiye');
+  let user;
+  try { user = await getAuth().getUserByEmail(email); }
+  catch (e) {
+    if (e.code !== 'auth/user-not-found') throw e;
+    await getAuth().createUser({ email, password, emailVerified: true });
+    return { created: true };
+  }
+  await getAuth().updateUser(user.uid, { password, emailVerified: true });
+  return { created: false };
+});
