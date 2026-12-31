@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en"><head><link rel="apple-touch-icon" href="icon-user-192.png"><script src="pwa.js"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Customer Home | Ram Kishan's</title><meta name="theme-color" content="#ea580c">
 <link rel="manifest" href="manifest_user.json"><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="modulepreload" href="common.js">
@@ -37,7 +37,7 @@ body{font-family:Inter,sans-serif;background:#f8fafc;background-image:radial-gra
  <footer class="text-center mt-10"><div id="social" class="flex justify-center gap-4 flex-wrap"></div><button id="signOut" class="mt-6 text-xs text-slate-400 underline">Logout</button></footer>
 </main>
 <script type="module">
-import{db,auth,esc,km,getPos,getCfg,hasLoc,maxSlab,applyBrand,geoCheck,autoRetry}from'./common.js';
+import{db,auth,esc,km,getPos,getCfg,hasLoc,maxSlab,applyBrand,watchCfg,geoCheck,autoRetry}from'./common.js';
 import{GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
 import{doc,getDoc}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
 const login=document.getElementById('loginScreen'),home=document.getElementById('customerHome'),btn=document.getElementById('googleLogin');
@@ -56,6 +56,7 @@ function cards(){const{s}=cfg,L=[];const dl=maxSlab(s);
 async function locate(){const m=document.getElementById('locMsg');m.textContent='Location dhoondh rahe hain…';try{pos=await getPos();dist=hasLoc(cfg.p)?km(cfg.p.lat,cfg.p.lng,pos.lat,pos.lng):null;m.innerHTML=dist!=null?`📍 Aap restaurant se <b>${dist} km</b> door ho.`:'📍 Location mil gayi.'}catch(e){m.textContent=e.message}cards()}
 async function init(){cfg=await getCfg();applyBrand(cfg.p);if(cfg.p.logo)document.getElementById('logoFallback').classList.add('hidden');document.getElementById('brandTag').textContent=(cfg.p.tagline||'').toUpperCase();
  try{const r=await getDoc(doc(db,'settings','publicReview'));if(r.exists()){const d=r.data();if(d.enabled&&/^https:\/\//.test(d.reviewUrl||''))review=d.reviewUrl}}catch(e){}
+ watchCfg(cfg,c=>{cfg=c;applyBrand(c.p);shopInfo();dist=pos&&hasLoc(c.p)?km(c.p.lat,c.p.lng,pos.lat,pos.lng):null;cards()});
  shopInfo();cards();if(hasLoc(cfg.p))locate();else document.getElementById('locMsg').textContent='Restaurant ne abhi location set nahi ki.'}
 function shopInfo(){const p=window.SHOP||cfg?.p||{};
  document.getElementById('shopAddr').textContent=[p.address,p.phone&&'📞 '+p.phone].filter(Boolean).join(' · ');
@@ -63,10 +64,6 @@ function shopInfo(){const p=window.SHOP||cfg?.p||{};
  const S=[[p.insta,'fa-instagram','bg-pink-600','Instagram'],[p.fb,'fa-facebook-f','bg-blue-600','Facebook'],[p.yt,'fa-youtube','bg-red-600','YouTube'],[p.wa&&'https://wa.me/'+(p.wa.length===10?'91':'')+p.wa,'fa-whatsapp','bg-green-600','WhatsApp']];
  document.getElementById('social').innerHTML=S.filter(x=>/^https:\/\//.test(x[0]||'')).map(x=>`<a href="${esc(x[0])}" target="_blank" rel="noopener" aria-label="${x[3]}" class="w-12 h-12 rounded-full ${x[2]} text-white text-xl flex items-center justify-center shadow-lg"><i class="fab ${x[1]}"></i></a>`).join('')}
 addEventListener('shop',shopInfo);
-let installEvt=null;const ib=document.getElementById('btnInstall');
-if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)ib.classList.add('hidden');
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});addEventListener('appinstalled',()=>ib.classList.add('hidden'));
-ib.onclick=async()=>{if(installEvt){installEvt.prompt();await installEvt.userChoice;installEvt=null}else alert('Browser menu kholein aur "Add to Home screen" / "Install app" dabayein. iPhone par: Safari > Share > Add to Home Screen.')};
 let started=false;
 onAuthStateChanged(auth,u=>{login.classList.toggle('hidden',!!u);home.classList.toggle('hidden',!u);if(!u)btn.disabled=false;if(u&&!started){started=true;init()}});
 btn.addEventListener('click',async()=>{btn.disabled=true;try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){document.getElementById('loginError').textContent=e.message;btn.disabled=false}});

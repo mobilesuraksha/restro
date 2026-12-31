@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><link rel="apple-touch-icon" href="icon-user-192.png"><script src="pwa.js" data-float></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Join Waitlist | Ram Kishan's</title>
@@ -241,6 +241,7 @@
         // --- LOCATION GATE + ADVANCE TABLE RESERVATION ---
         const C = await import('./common.js');
         const cfgX = await C.getCfg(); let reserve = false, posX = null, distX = null;
+        C.watchCfg(cfgX, () => location.reload());
         const setT = r => { reserve = r; document.getElementById('cWhen').classList.toggle('hidden', !r); document.getElementById('tNow').className = 'flex-1 rounded-xl py-2 ' + (!r ? 'bg-slate-900 text-white' : 'border'); document.getElementById('tLater').className = 'flex-1 rounded-xl py-2 ' + (r ? 'bg-slate-900 text-white' : 'border'); };
         document.getElementById('tNow').onclick = () => setT(false); document.getElementById('tLater').onclick = () => setT(true);
         if (cfgX.s.tableOn === false) { document.querySelector('.glass-card').innerHTML = '<div class="p-8 text-center"><div class="text-4xl mb-3">🔒</div><h2 class="text-xl font-extrabold">Table booking abhi band hai</h2><a href="index.html" class="inline-block mt-5 bg-slate-900 text-white px-5 py-3 rounded-xl font-bold">Home</a></div>'; throw new Error('table booking off'); }
@@ -323,10 +324,7 @@
                     denyButtonText: 'Track Booking',
                     denyButtonColor: '#0f172a',
                     confirmButtonColor: '#ea580c',
-                    buttonsStyling: false,
-                    customClass: {
-                        confirmButton: 'bg-slate-900 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:bg-slate-800 transition'
-                    }
+                    buttonsStyling: true
                 }).then((result) => {
                     if (result.isDenied) {
                         window.location.href = 'mobile.html';

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><link rel="apple-touch-icon" href="icon-user-192.png"><script src="pwa.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Track Status | Ram Kishan's</title>
@@ -214,27 +214,6 @@
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker unavailable:', err));
         }
-
-        let deferredPrompt;
-        const installBtn = document.getElementById('btnInstall');
-        const installContainer = document.getElementById('installContainer');
-
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-            installContainer.classList.remove('hidden');
-        });
-
-        installBtn.addEventListener('click', async () => {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                const { outcome } = await deferredPrompt.userChoice;
-                if (outcome === 'accepted') {
-                    installContainer.classList.add('hidden');
-                }
-                deferredPrompt = null;
-            }
-        });
 
         let unsubSearch = null, lastStatus = '';
 

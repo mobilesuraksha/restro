@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
-import { getFirestore, doc, getDoc, collection, runTransaction } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, runTransaction, onSnapshot } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
 import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 export const ADMIN_EMAIL = 'rishabhsisodiya86@gmail.com';
 const firebaseConfig = { apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ", authDomain: "restaurant-waiting.firebaseapp.com", projectId: "restaurant-waiting", storageBucket: "restaurant-waiting.firebasestorage.app", messagingSenderId: "119262626333", appId: "1:119262626333:web:e51d2685a1b0918b103cf4", measurementId: "G-6HZFX3BW0J" };
@@ -30,6 +30,14 @@ async function fetchCfg() {
 export async function getCfg(fresh = false) {
   if (!fresh) { try { const c = JSON.parse(localStorage.getItem(CK) || 'null'); if (c) { fetchCfg().catch(() => {}); return mergeCfg(c.pd, c.sd); } } catch (e) {} }
   return fetchCfg();
+}
+// Admin settings badalte hi customer page ko batata hai
+export function watchCfg(current, cb) {
+  const key = c => JSON.stringify(c, (k, v) => k === 'updatedAt' ? undefined : (v && typeof v === 'object' && !Array.isArray(v)) ? Object.fromEntries(Object.entries(v).sort()) : v);
+  let last = key(current), pd, sd;
+  const run = () => { if (pd === undefined || sd === undefined) return; const c = mergeCfg(pd, sd), k = key(c); if (k !== last) { last = k; cb(c); } };
+  onSnapshot(doc(db, 'settings', 'publicProfile'), s => { pd = s.exists() ? s.data() : null; run(); }, () => {});
+  onSnapshot(doc(db, 'settings', 'publicService'), s => { sd = s.exists() ? s.data() : null; run(); }, () => {});
 }
 // ---- Section (Indian Sweets / Restaurant) ----
 export const secOf = x => x.section === 'sweets' || x.section === 'restaurant' ? x.section : (/sweet|mithai|mithaai|namkeen|barfi|ladoo|laddu|halwa|peda|kaju|rasgulla|jalebi|bakery|dry ?fruit/i.test(x.category || '') ? 'sweets' : 'restaurant');

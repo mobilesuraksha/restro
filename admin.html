@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script src="pwa.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Portal | Ram Kishan's</title>
@@ -304,7 +304,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp, getDocs, where, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp, getDocs, where, getDoc, setDoc, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
         import { getRole, esc, addNumbered } from "./common.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
@@ -674,8 +674,17 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
 
             if(tid) {
                 const tName = allTables.find(t => t.id === tid).name;
-                await updateDoc(doc(db, "guests", gid), { status: 'called', table: tName });
-                await updateDoc(doc(db, "tables", tid), { status: 'occupied' });
+                try {
+await runTransaction(db, async t => {
+const tr = doc(db, "tables", tid), s = await t.get(tr);
+if (!s.exists() || s.data().status !== 'free') throw new Error('busy');
+t.update(doc(db, "guests", gid), { status: 'called', table: tName, calledAt: Date.now() });
+t.update(tr, { status: 'occupied' });
+});
+} catch (e) {
+if (e.message === 'busy') return Swal.fire('Table bhar gaya', 'Ye table abhi kisi aur ko mil gaya. Dusra chunein.', 'warning');
+throw e;
+}
                 Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Assigned', showConfirmButton: false, timer: 1500 });
             }
         };
@@ -686,15 +695,11 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
 
         window.checkoutGuest = async (gid, tName) => {
             if(confirm("Confirm Checkout? This will free the table and clear the guest.")) {
-                // 1. Move Guest to History
-                await updateDoc(doc(db, "guests", gid), { status: 'history' });
-                
-                // 2. Free the Table (Search by name)
-                const qT = query(collection(db, "tables"), where("name", "==", tName));
-                const snap = await getDocs(qT);
-                snap.forEach(async d => {
-                    await updateDoc(doc(db, "tables", d.id), { status: 'free' });
-                });
+                const snap = await getDocs(query(collection(db, "tables"), where("name", "==", tName)));
+const batch = writeBatch(db);
+batch.update(doc(db, "guests", gid), { status: 'history' });
+snap.forEach(d => batch.update(d.ref, { status: 'free' }));
+await batch.commit();
             }
         };
 
@@ -713,7 +718,8 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
                 preConfirm: () => [document.getElementById('tn').value, document.getElementById('ts').value]
             });
             if(f && f[0] && Number(f[1]) > 0) {
-                await addDoc(collection(db, "tables"), { name: f[0].trim(), seats: Number(f[1]), status: 'free' });
+                if (allTables.some(t => String(t.name).toLowerCase() === f[0].trim().toLowerCase())) return Swal.fire('Ye naam pehle se hai', 'Table ka alag naam rakhein.', 'warning');
+await addDoc(collection(db, "tables"), { name: f[0].trim(), seats: Number(f[1]), status: 'free' });
             } else if (f) {
                 Swal.fire("Invalid table", "Enter a table name and a seat count greater than zero.", "warning");
             }

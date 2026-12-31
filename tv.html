@@ -238,7 +238,7 @@
             const listContainer = document.getElementById('waitList');
             listContainer.innerHTML = ""; // Clear list to rebuild
             
-            let activeCallFound = false;
+            let activeCallFound = false, latest = null;
 
             // 1. Check for specific updates (Calls)
             (fresh ? snapshot.docChanges() : []).forEach((change) => {
@@ -266,7 +266,7 @@
                 // Maintain Big Screen if someone is currently being called
                 if (guest.status === 'called') {
                     activeCallFound = true;
-                    updateBigScreen(guest);
+                    if (!latest || (guest.calledAt || 0) >= (latest.calledAt || 0)) latest = guest;
                 }
 
                 // Populate Waiting List (Max 5 items to fit screen)
@@ -301,6 +301,7 @@
                 }
             });
 
+            if (latest) updateBigScreen(latest);
             // If nobody is "called", dim the main screen
             if (!activeCallFound) {
                 resetBigScreen();

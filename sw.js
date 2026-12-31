@@ -1,4 +1,4 @@
-const CACHE_NAME = "rk-system-v16";
+const CACHE_NAME = "rk-system-v17";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -15,6 +15,11 @@ const APP_FILES = [
   "./users.js",
   "./brand.js",
   "./passlogin.js",
+  "./pwa.js",
+  "./icon-user-192.png",
+  "./icon-user-512.png",
+  "./icon-admin-192.png",
+  "./icon-admin-512.png",
   "./profile.html",
   "./manifest.json",
   "./manifest_admin.json",
@@ -42,16 +47,17 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   // Firebase/CDN/cross-origin ko mat chhedo.
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  // Stale-while-revalidate: cache se turant dikhao, background me naya le aao.
+  // Network-first: online me hamesha naya code; slow/offline me cache.
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
-      const net = fetch(request).then((res) => { if (res && res.ok) cache.put(request, res.clone()); return res; }).catch(() => null);
-      if (cached) { event.waitUntil(net); return cached; }
-      const res = await net;
-      if (res) return res;
-      if (request.mode === "navigate") return (await cache.match("./index.html")) || Response.error();
-      return Response.error();
+      const opts = { ignoreSearch: request.mode === "navigate" };
+      const net = fetch(request, { cache: "no-cache" }).then((res) => { if (res && res.ok) cache.put(request, res.clone()); return res; });
+      event.waitUntil(net.catch(() => {}));
+      const slow = new Promise((ok) => setTimeout(async () => ok(await cache.match(request, opts)), 3500));
+      try { return (await Promise.race([net, slow])) || (await net); }
+      catch (e) {
+        return (await cache.match(request, opts)) || (request.mode === "navigate" && (await cache.match("./index.html"))) || Response.error();
+      }
     })
   );
 });
