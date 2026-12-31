@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Join Waitlist | Ram Kishan's</title>
     
-    <link rel="manifest" href="manifest_admin.json">
+    <link rel="manifest" href="manifest_user.json">
     <meta name="theme-color" content="#ea580c">
     <meta name="apple-mobile-web-app-capable" content="yes">
 
@@ -43,6 +43,7 @@
             border-color: #ea580c;
         }
     </style>
+<script type="module" src="brand.js"></script>
 </head>
 <body class="flex items-center justify-center p-4">
     <button id="customerLogout" type="button" class="fixed top-3 right-3 z-50 bg-white text-slate-700 border border-orange-200 shadow-md rounded-full px-4 py-2 text-xs font-extrabold"><i class="fas fa-right-from-bracket mr-1"></i> Logout</button>
@@ -246,7 +247,8 @@
         const lim = cfgX.s.bookingKm ?? -1;
         if (C.hasLoc(cfgX.p) && !C.unlimited(lim)) { try { posX = await C.getPos(); distX = C.km(cfgX.p.lat, cfgX.p.lng, posX.lat, posX.lng); document.getElementById('locNote').textContent = `Aap ${distX} km door ho (booking limit ${lim === 0 ? 'sirf restaurant par' : lim + ' km'}).`; } catch (err) { document.getElementById('locNote').textContent = err.message; } }
 
-        // --- UI LOGIC ---
+        try{const i=document.getElementById('cPhone');i.value=i.value||localStorage.getItem('rk_phone_'+signedInUser?.uid)||''}catch(e){}
+// --- UI LOGIC ---
         window.updatePax = (change) => {
             const el = document.getElementById('cPax');
             const disp = document.getElementById('paxDisplay');
@@ -274,6 +276,7 @@
             const isBaby = document.getElementById('isBaby').checked;
 
             // Validate
+            if (distX == null && C.hasLoc(cfgX.p) && !C.unlimited(lim)) { try { posX = await C.getPos(); distX = C.km(cfgX.p.lat, cfgX.p.lng, posX.lat, posX.lng); } catch (e) {} }
             { const g = C.geoCheck(lim, cfgX.s, cfgX.p, distX); if (!g.ok) return showToast(g.needLoc ? 'Booking ke liye location allow karein' : g.msg, g.needLoc ? 'warning' : 'error'); }
             const whenMs = reserve ? new Date(document.getElementById('cWhen').value).getTime() : 0;
             if (reserve && (!whenMs || whenMs < Date.now() + 15 * 60000)) return showToast('Kam se kam 15 minute baad ka time chuniye', 'warning');
@@ -288,15 +291,15 @@
             btn.classList.add('opacity-80');
 
             // Generate Token
-            const token = Math.floor(100 + Math.random() * 900);
+            let token;
 
             try {
                 await validateBookingAccess();
                 // Save to DB. Firestore Rules independently enforce the current booking mode and QR token.
-                await addDoc(collection(db, "guests"), {
+                token = await C.addNumbered('guests', 'tokens', 'token', {
                     name, phone, uid: signedInUser.uid, email: signedInUser.email, pax: Number(pax), area, preference: food,
                     isBirthday: isBday, babyChair: isBaby,
-                    token, status: 'waiting', table: '', bookingMode: currentBookingSettings.mode,
+                    status: 'waiting', table: '', bookingMode: currentBookingSettings.mode,
                     qrAccessToken: suppliedQrToken,
                     createdAt: serverTimestamp(),
                     reserveFor: reserve ? whenMs : null, distanceKm: distX, lat: posX ? posX.lat : null, lng: posX ? posX.lng : null
@@ -304,7 +307,7 @@
 
                 // Success Alert
                 Swal.fire({
-                    title: `<div class="text-slate-800 font-bold">Welcome, ${name}!</div>`,
+                    title: `<div class="text-slate-800 font-bold">Welcome, ${C.esc(name)}!</div>`,
                     html: `
                         <div class="mt-4">
                             <div class="text-xs text-gray-400 font-bold uppercase tracking-widest mb-1">Your Token</div>

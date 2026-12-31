@@ -11,11 +11,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 input,textarea{font-size:16px}
 #cartBar{padding-bottom:max(.75rem,env(safe-area-inset-bottom))!important}
 #btnCart{background:#15803d!important}
-</style></head>
+</style><script type="module" src="brand.js"></script>
+</head>
 <body class="bg-slate-50 pb-28" style="font-family:Inter,system-ui,sans-serif">
 <header class="bg-gradient-to-r from-orange-600 to-red-600 text-white p-4 flex items-center gap-3 sticky top-0 z-30"><a href="index.html"><i class="fas fa-arrow-left"></i></a><img id="brandLogo" class="w-9 h-9 rounded-full bg-white object-cover hidden"><b id="brandName" class="flex-1">Menu</b><a href="mobile.html" class="text-xs bg-white/20 rounded-full px-3 py-1">Track</a></header>
 <section class="p-3 space-y-3 max-w-xl mx-auto">
-<div class="bg-white rounded-2xl p-3 border text-sm"><div id="locMsg" class="text-slate-600">Location check ho rahi hai…</div><button id="btnLoc" class="mt-2 bg-slate-900 text-white rounded-lg px-3 py-2 text-xs font-bold"><i class="fas fa-location-crosshairs mr-1"></i> Meri Live Location lo</button></div>
+<div class="bg-white rounded-2xl p-3 border text-sm"><div id="locMsg" class="text-slate-600">Location check ho rahi hai…</div></div>
 <div class="grid grid-cols-3 gap-2" id="modes"></div>
 <div class="bg-white rounded-2xl p-3 border flex gap-2 text-sm font-bold"><button data-w="now" class="when flex-1 rounded-xl py-2 border">Abhi</button><button data-w="later" class="when flex-1 rounded-xl py-2 border">Advance</button><button data-w="bulk" id="bulkBtn" class="when flex-1 rounded-xl py-2 border">📦 Bulk (shop)</button></div>
 <div id="bulkInfo" class="hidden bg-pink-50 border border-pink-200 text-pink-800 rounded-2xl p-3 text-xs font-bold"></div>
@@ -35,7 +36,7 @@ input,textarea{font-size:16px}
 <div class="text-sm bg-slate-50 rounded-xl p-3 space-y-1"><div class="flex justify-between"><span>Subtotal</span><b id="tSub"></b></div><div id="rowFee" class="flex justify-between"><span>Delivery</span><b id="tFee"></b></div><div class="flex justify-between text-lg"><span>Total</span><b id="tTot" class="text-orange-600"></b></div><div id="rowAdv" class="hidden flex justify-between text-pink-700 font-bold"><span id="advLbl">Advance</span><b id="tAdv"></b></div><div id="payNote" class="text-xs text-slate-500">Payment: cash / counter par (delivery par COD)</div></div>
 <div id="chkMsg" class="text-sm text-red-600 font-bold"></div><button id="btnPlace" class="w-full bg-orange-600 text-white rounded-xl py-4 font-black text-lg">Order Confirm Karein</button></div></div>
 <script type="module">
-import{db,auth,esc,km,getPos,getCfg,hasLoc,slabFor,maxSlab,applyBrand,userReady,geoCheck,secOf,SEC_LBL}from'./common.js';
+import{db,auth,esc,km,getPos,getCfg,hasLoc,slabFor,maxSlab,applyBrand,userReady,geoCheck,secOf,SEC_LBL,addNumbered,autoRetry}from'./common.js';
 import{collection,onSnapshot,addDoc,serverTimestamp}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js';
 const user=await userReady();if(!user)location.replace('index.html');
 const{p,s}=await getCfg();applyBrand(p);
@@ -54,6 +55,7 @@ function check(){const sub=total();let fee=0;
  if(!s.orderOn)return{ok:false,msg:'Abhi online order band hai.'};
  if(when==='later'&&!s.advanceOn)return{ok:false,msg:'Advance order abhi band hai.'};
  if(when==='bulk'&&s.bulkOn===false)return{ok:false,msg:'Bulk order abhi band hai.'};
+ if(when!=='bulk'&&!MODES.some(m=>m[0]===mode))return{ok:false,msg:'Ye order type abhi band hai.'};
  const need=hasLoc(p);
  if(mode==='delivery'){ if(!pos)return{ok:false,msg:'Delivery ke liye apni location do.'};
   if(need){const sl=slabFor(s,dist);if(!sl)return{ok:false,msg:`Aap ${dist} km door ho. Delivery sirf ${maxSlab(s)} km tak hai.`};fee=(s.freeAbove>0&&sub>=s.freeAbove)?0:sl.fee;}
@@ -85,11 +87,11 @@ document.getElementById('menu').addEventListener('click',e=>{const b=e.target.cl
 document.getElementById('menu').addEventListener('input',e=>{const q=e.target.dataset.q;if(!q)return;const v=parseFloat(e.target.value);if(v>0)cart[q]=Math.round(v*100)/100;else delete cart[q];renderTop()});
 document.getElementById('secs').addEventListener('click',e=>{const b=e.target.closest('[data-sec]');if(b){sec=b.dataset.sec;renderMenu();renderTop()}});
 document.getElementById('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){mode=b.dataset.m;renderTop()}});
-document.querySelectorAll('.when').forEach(b=>b.onclick=()=>{when=b.dataset.w;if(when==='bulk')mode='pickup';renderMenu();renderTop()});
+document.querySelectorAll('.when').forEach(b=>b.onclick=()=>{when=b.dataset.w;if(when==='bulk')mode='pickup';else if(!MODES.some(m=>m[0]===mode))mode=MODES[0]?.[0]||'pickup';renderMenu();renderTop()});
 document.getElementById('sched').addEventListener('change',renderTop);document.getElementById('search').addEventListener('input',renderMenu);
 function setMin(){const lead=when==='bulk'?(s.bulkLeadHours||0)*60:s.advanceLeadMin,sd=new Date(Date.now()+(lead+5)*60000);sd.setMinutes(sd.getMinutes()-sd.getTimezoneOffset());document.getElementById('sched').min=sd.toISOString().slice(0,16)}
 async function locate(){const m=document.getElementById('locMsg');m.textContent='Location dhoondh rahe hain…';try{pos=await getPos();dist=hasLoc(p)?km(p.lat,p.lng,pos.lat,pos.lng):null}catch(e){m.textContent=e.message;return}renderTop()}
-document.getElementById('btnLoc').onclick=locate;
+autoRetry(()=>!pos,locate);
 onSnapshot(collection(db,'products'),sn=>{products=sn.docs.map(d=>({id:d.id,...d.data()}));for(const id in cart)if(!products.some(x=>x.id===id&&x.available!==false))delete cart[id];try{localStorage.setItem('rk_prod_v8',JSON.stringify(products))}catch(e){}renderMenu();renderTop();if(!document.getElementById('sheet').classList.contains('hidden'))openSheet()},e=>{document.getElementById('menu').innerHTML=`<p class="text-red-600 p-4">Menu load nahi hua (${esc(e.code)}). Firestore rules check karein.</p>`});
 function openSheet(){const c=check();document.getElementById('cartLines').innerHTML=products.filter(x=>cart[x.id]).map(x=>`<div class="flex justify-between items-center gap-2 py-2"><span class="flex-1">${esc(x.name)}</span><button data-d="${x.id}" aria-label="Kam karein" class="w-8 h-8 rounded-lg bg-orange-100 font-black">−</button><b>${qtyFmt(cart[x.id])}${x.unit&&x.unit!=='plate'?' '+esc(x.unit):''}</b><button data-a="${x.id}" aria-label="Badhayein" class="w-8 h-8 rounded-lg bg-orange-600 text-white font-black">+</button><b class="w-16 text-right">${money(x.price*cart[x.id])}</b></div>`).join('');
  const isB=when==='bulk',adv=isB?Math.round(total()*(s.bulkAdvancePct||0)/100):0;document.getElementById('rowFee').classList.toggle('hidden',isB);document.getElementById('rowAdv').classList.toggle('hidden',!(isB&&adv>0));document.getElementById('advLbl').textContent=`Advance (${s.bulkAdvancePct}%) shop par`;document.getElementById('tAdv').textContent=money(adv);document.getElementById('payNote').textContent=isB?'Payment: shop par (advance + baaki pickup par). Bulk order sirf shop se pickup.':'Payment: cash / counter par (delivery par COD)';
@@ -98,16 +100,17 @@ function openSheet(){const c=check();document.getElementById('cartLines').innerH
 document.getElementById('btnCart').onclick=openSheet;
 document.getElementById('cartLines').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{a,d}=b.dataset;if(a)cart[a]=(cart[a]||0)+1;if(d){cart[d]-=1;if(cart[d]<=0)delete cart[d]}renderMenu();renderTop();if(Object.keys(cart).length)openSheet();else document.getElementById('sheet').classList.add('hidden')});
 document.getElementById('cPhone').addEventListener('input',e=>e.target.value=e.target.value.replace(/\D/g,''));document.getElementById('closeSheet').onclick=()=>document.getElementById('sheet').classList.add('hidden');
-document.getElementById('btnPlace').onclick=async()=>{const c=check(),g=id=>document.getElementById(id).value.trim();document.getElementById('chkMsg').textContent=c.ok?'':c.msg;if(!c.ok)return;
+document.getElementById('btnPlace').onclick=async()=>{if(!pos)await locate();const c=check(),g=id=>document.getElementById(id).value.trim();document.getElementById('chkMsg').textContent=c.ok?'':c.msg;if(!c.ok)return;
  const name=g('cName'),phone=g('cPhone').replace(/\D/g,''),addr=g('cAddr');
  if(!name)return Swal.fire('Naam likhein','','warning');if(phone.length!==10)return Swal.fire('10 digit mobile number likhein','','warning');if(mode==='delivery'&&!isBulkNow()&&addr.length<5)return Swal.fire('Delivery address likhein','','warning');
  const b=document.getElementById('btnPlace');if(b.disabled)return;b.disabled=true;b.textContent='Bhej rahe hain…';
  let live=document.getElementById('cLive').checked;if(live&&!pos){try{pos=await getPos();dist=hasLoc(p)?km(p.lat,p.lng,pos.lat,pos.lng):null}catch(e){live=false}}
  const items=products.filter(x=>cart[x.id]).map(x=>({id:x.id,name:x.name,price:x.price,qty:cart[x.id],unit:x.unit||'',section:secOf(x)}));const isB=when==='bulk',fee=mode==='delivery'&&!isB?c.fee:0,sub=total(),advDue=isB?Math.round(sub*(s.bulkAdvancePct||0)/100):0,secs=[...new Set(items.map(i=>i.section))];
- const orderNo=Math.floor(1000+Math.random()*9000);
+ let orderNo;
  const sched=when!=='now'?new Date(document.getElementById('sched').value).getTime():Date.now();
- try{await addDoc(collection(db,'orders'),{uid:user.uid,email:user.email,name,phone,type:isB?'bulk':mode,section:secs.length>1?'both':(secs[0]||sec),items,subtotal:sub,deliveryFee:fee,total:sub+fee,advanceDue:advDue,address:mode==='delivery'&&!isB?addr:'',table:mode==='dinein'?g('cTable'):'',note:g('cNote'),lat:pos?pos.lat:null,lng:pos?pos.lng:null,distanceKm:dist,shareLive:live,scheduledFor:sched,isAdvance:when!=='now',isBulk:isB,payment:isB?'Shop par (advance '+(s.bulkAdvancePct||0)+'%)':mode==='delivery'?'COD':'Counter',status:'new',orderNo,createdAt:serverTimestamp()});
+ try{orderNo=await addNumbered('orders','orders','orderNo',{uid:user.uid,email:user.email,name,phone,type:isB?'bulk':mode,section:secs.length>1?'both':(secs[0]||sec),items,subtotal:sub,deliveryFee:fee,total:sub+fee,advanceDue:advDue,address:mode==='delivery'&&!isB?addr:'',table:mode==='dinein'?g('cTable'):'',note:g('cNote'),lat:pos?pos.lat:null,lng:pos?pos.lng:null,distanceKm:dist,shareLive:live,scheduledFor:sched,isAdvance:when!=='now',isBulk:isB,payment:isB?'Shop par (advance '+(s.bulkAdvancePct||0)+'%)':mode==='delivery'?'COD':'Counter',status:'new',createdAt:serverTimestamp()});
   cart={};saveCart();await Swal.fire({icon:'success',title:'Dhanyavaad! 🎉',text:'Aapka order #'+orderNo+' bhej diya gaya hai.',confirmButtonText:'Order track karein',confirmButtonColor:'#ea580c'});location.href='mobile.html';
  }catch(e){b.disabled=false;b.textContent='Order Confirm Karein';document.getElementById('chkMsg').textContent='Order nahi gaya ('+(e.code||e.message)+')'}};
+try{const i=document.getElementById('cPhone');i.value=i.value||localStorage.getItem('rk_phone_'+user?.uid)||''}catch(e){}
 renderMenu();renderTop();locate();
 </script></body></html>

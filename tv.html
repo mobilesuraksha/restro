@@ -40,6 +40,7 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
     </style>
+<script type="module" src="brand.js"></script>
 </head>
 <body class="h-screen flex flex-col relative">
     <div id="tvLogin" class="fixed inset-0 z-[999] bg-slate-950 flex items-center justify-center p-6">
@@ -165,6 +166,7 @@
             return;
           }
           tvLogin.classList.add('hidden');
+            listen();
         }
         onAuthStateChanged(auth, allowTV);
         document.getElementById('tvGoogleLogin').addEventListener('click', async () => {
@@ -180,7 +182,7 @@
             document.getElementById('startOverlay').style.opacity = '0';
             setTimeout(() => document.getElementById('startOverlay').style.display = 'none', 500);
             audioEnabled = true;
-            announce("Welcome to Ram Kishan's Sweets and Restaurant");
+            announce(`Welcome to ${window.SHOP?.name || "Ram Kishan's"}`);
         });
 
         async function announce(text) {
@@ -205,7 +207,7 @@
             } catch (e) { console.warn('Beep unavailable:', e); }
             const hindiText = text.startsWith('Token Number')
                 ? text.replace(/^Token Number\s+(\d+),\s*(.*?),\s*please proceed to Table\s+(.*)$/i, 'टोकन नंबर $1, $2, कृपया टेबल नंबर $3 पर आएं।')
-                : 'राम किशन स्वीट्स एंड रेस्टोरेंट में आपका स्वागत है।';
+                : `${window.SHOP?.name || 'राम किशन'} में आपका स्वागत है।`;
             const utterance = new SpeechSynthesisUtterance(hindiText);
             utterance.lang = 'hi-IN'; utterance.rate = 0.82; utterance.pitch = 1; utterance.volume = 1;
             synth.speak(utterance);
@@ -223,17 +225,28 @@
         // --- DATABASE LISTENER ---
         const q = query(collection(db, "guests"), orderBy("createdAt", "asc"));
 
-        onSnapshot(q, (snapshot) => {
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+        let lastSnap = null, listening = false;
+        const calledIds = new Set();
+        function listen() {
+            if (listening) return; listening = true;
+            onSnapshot(q, snap => { lastSnap = snap; draw(snap, true); }, onErr);
+            setInterval(() => lastSnap && draw(lastSnap, false), 60000);
+        }
+        function draw(snapshot, fresh) {
             const listContainer = document.getElementById('waitList');
             listContainer.innerHTML = ""; // Clear list to rebuild
             
             let activeCallFound = false;
 
             // 1. Check for specific updates (Calls)
-            snapshot.docChanges().forEach((change) => {
+            (fresh ? snapshot.docChanges() : []).forEach((change) => {
+                if (change.type === 'added' && change.doc.data().status === 'called') calledIds.add(change.doc.id);
                 if (change.type === 'modified') {
                     const d = change.doc.data();
-                    if (d.status === 'called') {
+                    if (d.status !== 'called') calledIds.delete(change.doc.id);
+                    else if (!calledIds.has(change.doc.id)) {
+                        calledIds.add(change.doc.id);
                         updateBigScreen(d);
                         // Trigger Audio Announcement
                         const message = `Token Number ${d.token}, ${d.name}, please proceed to Table ${d.table}`;
@@ -267,15 +280,15 @@
                         <div class="bg-slate-800 p-5 rounded-xl border-l-4 border-orange-500 flex justify-between items-center slide-in shadow-lg relative overflow-hidden group">
                             <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition"></div>
                             <div class="relative z-10">
-                                <div class="text-4xl font-black text-white">#${guest.token}</div>
-                                <div class="text-orange-200 font-semibold text-lg truncate w-40">${guest.name}</div>
+                                <div class="text-4xl font-black text-white">#${esc(guest.token)}</div>
+                                <div class="text-orange-200 font-semibold text-lg truncate w-40">${esc(guest.name)}</div>
                             </div>
                             <div class="text-right relative z-10">
                                 <div class="bg-slate-700 px-3 py-1 rounded-lg text-2xl font-bold text-gray-300">
-                                    ${guest.pax} <i class="fas fa-user text-sm"></i>
+                                    ${esc(guest.pax)} <i class="fas fa-user text-sm"></i>
                                 </div>
                                 <div class="text-xs text-gray-500 mt-2 font-bold uppercase tracking-wider">
-                                    ${areaIcon} ${guest.preference || 'Regular'}
+                                    ${areaIcon} ${esc(guest.preference || 'Regular')}
                                 </div>
                             </div>
                         </div>
@@ -291,10 +304,12 @@
             if (!activeCallFound) {
                 resetBigScreen();
             }
-        }, (error) => {
+        }
+        function onErr(error) {
+            listening = false;
             console.error("TV Firestore listener failed:", error);
             document.getElementById('bigName').innerText = `Database connection error: ${error.code || 'check Firestore rules'}`;
-        });
+        }
 
         // --- SCREEN UPDATE FUNCTIONS ---
         function updateBigScreen(data) {

@@ -32,6 +32,7 @@
         .pulse-soft { animation: pulse 2s infinite; }
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
     </style>
+<script type="module" src="brand.js"></script>
 </head>
 <body class="flex flex-col items-center justify-center min-h-screen p-4 pb-20">
         <button id="customerLogout" type="button" class="fixed top-3 right-3 z-50 bg-white text-slate-700 border border-orange-200 shadow-md rounded-full px-4 py-2 text-xs font-extrabold"><i class="fas fa-right-from-bracket mr-1"></i> Logout</button>
@@ -186,7 +187,7 @@
 
         // ===== AUTO TRACK: my table tokens + my orders + live location =====
         const {collection:colX, query:qX, where:whX, onSnapshot:onX, updateDoc:updX, doc:docX} = await import("https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js");
-        const myBox = document.getElementById('myBox'); let myTok = [], myOrd = []; const watchers = {}; const lastSent = {};
+        const myBox = document.getElementById('myBox'); let myTok = [], myOrd = []; const watchers = {}; const lastSent = {}; const stopped = new Set();
         const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const STEPS = { delivery: ['new','accepted','preparing','ready','out','completed'], pickup: ['new','accepted','preparing','ready','completed'], dinein: ['new','accepted','preparing','ready','completed'], bulk: ['new','accepted','preparing','ready','completed'] };
         const LB = { new:'Order mila', accepted:'Accept hua', preparing:'Ban raha hai', ready:'Ready', out:'Raste me', completed:'Complete', cancelled:'Cancelled' };
@@ -194,7 +195,7 @@
           watchers[o.id] = navigator.geolocation.watchPosition(p => { const n = Date.now(); if (n - (lastSent[o.id] || 0) < 15000) return; lastSent[o.id] = n;
             updX(docX(db, 'orders', o.id), { liveLat: p.coords.latitude, liveLng: p.coords.longitude, liveAt: n }).catch(() => {}); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 }); }
         function stopLive(id) { if (watchers[id] != null) { navigator.geolocation.clearWatch(watchers[id]); delete watchers[id]; } }
-        window.toggleLive = id => { if (watchers[id] != null) stopLive(id); else { const o = myOrd.find(x => x.id === id); if (o) startLive(o); } paintMy(); };
+        window.toggleLive = id => { if (watchers[id] != null) { stopped.add(id); stopLive(id); } else { stopped.delete(id); const o = myOrd.find(x => x.id === id); if (o) startLive(o); } paintMy(); };
         window.cancelOrder = async id => { if (confirm('Order cancel karein?')) await updX(docX(db, 'orders', id), { status: 'cancelled' }).catch(e => alert(e.code)); };
         function paintMy() {
           const t = myTok.filter(g => g.status !== 'history').map(g => `<div class="bg-white rounded-2xl shadow border p-4"><div class="text-xs font-bold text-slate-400">TABLE TOKEN</div><div class="flex justify-between items-center"><b class="text-3xl">#${g.token}</b><span class="text-xs font-black px-3 py-1 rounded-full ${g.status==='called'?'bg-green-100 text-green-700':g.status==='seated'?'bg-slate-200':'bg-amber-100 text-amber-700'}">${g.status==='called'?'TABLE READY: '+E(g.table):g.status.toUpperCase()}</span></div><div class="text-sm text-slate-500">${g.pax} guests ${g.reserveFor?'· 📅 '+new Date(g.reserveFor).toLocaleString():''}</div></div>`).join('');
@@ -206,7 +207,7 @@
           myBox.innerHTML = (t || o) ? `<h3 class="font-black text-slate-700">Mere Orders & Tokens</h3>${t}${o}` : '';
           myOrd.forEach(x => { if (['completed','cancelled'].includes(x.status)) stopLive(x.id); }); }
         onX(qX(colX(db, 'guests'), whX('uid', '==', signedInUser.uid)), sn => { myTok = sn.docs.map(d => ({id: d.id, ...d.data()})); paintMy(); }, () => {});
-        onX(qX(colX(db, 'orders'), whX('uid', '==', signedInUser.uid)), sn => { myOrd = sn.docs.map(d => ({id: d.id, ...d.data()})); myOrd.forEach(x => { if (x.shareLive && !['completed','cancelled'].includes(x.status)) startLive(x); }); paintMy(); }, () => {});
+        onX(qX(colX(db, 'orders'), whX('uid', '==', signedInUser.uid)), sn => { myOrd = sn.docs.map(d => ({id: d.id, ...d.data()})); myOrd.forEach(x => { if (x.shareLive && !stopped.has(x.id) && !['completed','cancelled'].includes(x.status)) startLive(x); }); paintMy(); }, () => {});
 
         // --- PWA INSTALLATION LOGIC ---
         if ('serviceWorker' in navigator) {
@@ -234,6 +235,8 @@
             }
         });
 
+        let unsubSearch = null, lastStatus = '';
+
         // --- SEARCH & TRACKING LOGIC ---
         document.getElementById('btnSearch').addEventListener('click', () => {
             const phoneInput = document.getElementById('userPhone').value.replace(/\D/g, '').trim();
@@ -251,8 +254,10 @@
 
             const q = query(collection(db, "guests"), where("uid", "==", signedInUser.uid), where("phone", "==", phoneInput));
 
-            onSnapshot(q, (snapshot) => {
+            unsubSearch?.();
+            unsubSearch = onSnapshot(q, (snapshot) => {
                 if (snapshot.empty) {
+                    unsubSearch?.();
                     alert("No active booking found. Please ask reception.");
                     btn.innerHTML = 'Find My Token';
                     btn.disabled = false;
@@ -293,6 +298,8 @@
             document.getElementById('thankYouCard').classList.add('hidden');
             document.getElementById('resultCard').classList.remove('hidden');
 
+            queueMicrotask(() => { lastStatus = data.status; });
+
             // Fill Data
             document.getElementById('dispToken').innerText = "#" + data.token;
             document.getElementById('dispName').innerText = data.name;
@@ -311,7 +318,7 @@
                 msg.innerText = `Proceed to Table ${data.table}`;
                 icon.innerHTML = '<i class="fas fa-utensils"></i>';
                 icon.className = "text-5xl mb-3 animate-bounce drop-shadow-md";
-                launchConfetti();
+                if (lastStatus !== 'called' && window.confetti) launchConfetti();
 
             } else if (data.status === 'seated') {
                 // SEATED

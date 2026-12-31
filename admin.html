@@ -41,6 +41,7 @@
         .fade-view { animation: fadeIn 0.4s ease-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     </style>
+<script type="module" src="brand.js"></script>
 </head>
 <body class="text-slate-800">
     <div id="firebaseError" class="hidden fixed top-0 left-0 right-0 z-[300] bg-red-700 text-white text-sm font-semibold p-3 text-center shadow-lg"></div>
@@ -74,7 +75,7 @@
         
         <aside id="sidebar" class="w-64 bg-white border-r border-gray-200 flex flex-col fixed md:relative h-full z-40 transform -translate-x-full md:translate-x-0 sidebar shadow-xl md:shadow-none">
             <div class="h-20 flex items-center px-6 border-b border-gray-100 bg-orange-50">
-                <div class="w-10 h-10 bg-orange-600 text-white rounded-lg flex items-center justify-center mr-3 font-bold text-lg">RK</div>
+                <div class="w-10 h-10 bg-orange-600 text-white rounded-lg flex items-center justify-center mr-3 font-bold text-lg" data-initials>RK</div>
                 <div>
                     <h1 class="font-bold text-gray-800 leading-tight">Ram Kishan's</h1>
                     <p class="text-[10px] text-gray-500 uppercase tracking-wider font-bold">Admin Panel</p>
@@ -302,7 +303,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
         import { getFirestore, collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp, getDocs, where, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
-        import { getRole, esc } from "./common.js";
+        import { getRole, esc, addNumbered } from "./common.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -321,10 +322,12 @@
         const provider = new GoogleAuthProvider();
         const VIEW_PERM = { dashboard: 'queue', queue: 'queue', floor: 'queue', history: 'queue', orders: 'orders', menu: 'menu', reports: 'reports', service: 'admin', settings: 'admin', users: 'admin' };
         const can = (role, v) => role.admin || (VIEW_PERM[v] !== 'admin' && !!role.perms?.[VIEW_PERM[v]]);
-        let ROLE = null, booted = false;
+        let ROLE = null, booted = false, booting = false;
         const showAdmin = async (user) => {
-          if (!user || booted) return;
+          if (!user || booted || booting) return;
+          booting = true;
           const role = await getRole(user);
+          booting = false;
           const err = document.getElementById('loginError');
           if (!role) {
             err.textContent = 'Ye Google account admin/staff list me nahi hai. Admin se apna Gmail add karwayein.';
@@ -468,6 +471,8 @@ const qGuests = query(collection(db, "guests"), orderBy("createdAt", "desc"));
             let waitCount = 0;
             let seatedCount = 0;
             let totalCount = 0;
+            const today = new Date().toDateString();
+            const isToday = g => new Date(g.reserveFor || (g.createdAt?.seconds ? g.createdAt.seconds * 1000 : Date.now())).toDateString() === today;
             
             const tbody = document.getElementById('queueTableBody');
             const hbody = document.getElementById('historyBody');
@@ -477,15 +482,15 @@ const qGuests = query(collection(db, "guests"), orderBy("createdAt", "desc"));
             snap.forEach(d => {
                 const g = { id: d.id, ...d.data() };
                 allGuests.push(g);
-                totalCount++;
+                if(isToday(g)) totalCount++;
 
                 // Counters
                 if(g.status === 'waiting') waitCount++;
-                if(g.status === 'seated') seatedCount++;
+                if((g.status === 'seated' || g.status === 'history') && isToday(g)) seatedCount++;
 
                 // Filter Logic
                 if(g.status === 'history') {
-                    renderHistoryRow(hbody, g);
+                    if (isToday(g)) renderHistoryRow(hbody, g);
                 } else {
                     renderQueueRow(tbody, g);
                 }
@@ -624,10 +629,10 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
         window.quickAdd = async () => {
             const n = document.getElementById('qName').value;
             const p = document.getElementById('qPhone').value;
-            const x = Number(document.getElementById('qPax').value) || 1;
+            const x = Math.min(50, Math.max(1, Math.floor(Number(document.getElementById('qPax').value)) || 1));
             if(!n.trim() || !/^[0-9]{10}$/.test(p.trim())) return Swal.fire('Check karein','Naam aur 10 digit mobile number likhein','warning');
-            await addDoc(collection(db, "guests"), {
-                name: n.trim(), phone: p.trim(), pax: x, token: Math.floor(100+Math.random()*900),
+            await addNumbered('guests', 'tokens', 'token', {
+                name: n.trim(), phone: p.trim(), pax: x,
                 status: 'waiting', createdAt: serverTimestamp(), area: 'Any', preference: 'Regular'
             });
             document.getElementById('qName').value = "";
@@ -644,7 +649,7 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
             if(Object.keys(opts).length === 0) return Swal.fire("Full House", "No tables available", "warning");
 
             const { value: tid } = await Swal.fire({
-                title: `Seat ${name}`,
+                title: `Seat ${esc(name)}`,
                 text: `Party Size: ${pax}`,
                 input: 'select',
                 inputOptions: opts,
@@ -653,7 +658,7 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
             });
 
             if(tid) {
-                const tName = opts[tid].split(' (')[0];
+                const tName = allTables.find(t => t.id === tid).name;
                 await updateDoc(doc(db, "guests", gid), { status: 'called', table: tName });
                 await updateDoc(doc(db, "tables", tid), { status: 'occupied' });
                 Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Assigned', showConfirmButton: false, timer: 1500 });
@@ -681,6 +686,8 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
         window.forceFree = async (tid) => {
             if(confirm("Force free this table?")) {
                 await updateDoc(doc(db, "tables", tid), { status: 'free' });
+                const name = allTables.find(t => t.id === tid)?.name;
+                for (const g of allGuests.filter(g => g.table === name && ['called', 'seated'].includes(g.status))) await updateDoc(doc(db, "guests", g.id), { status: 'history' });
             }
         };
 
@@ -707,13 +714,13 @@ const qTables = query(collection(db, "tables"), orderBy("name", "asc"));
                 html: `<input id="eName" class="swal2-input" value="${esc(g.name)}"><input id="ePax" type="number" class="swal2-input" value="${esc(g.pax)}">`,
                 preConfirm: () => [document.getElementById('eName').value, document.getElementById('ePax').value]
             });
-            if(form) await updateDoc(doc(db, "guests", id), { name: form[0].trim(), pax: Number(form[1]) || 1 });
+            if(form) await updateDoc(doc(db, "guests", id), { name: form[0].trim(), pax: Math.min(50, Math.max(1, Math.floor(Number(form[1])) || 1)) });
         };
 
         window.sendWA = (p, n, t) => {
             let ph = p.replace(/\D/g, '');
             if(ph.length === 10) ph = "91" + ph;
-            window.open(`https://wa.me/${ph}?text=Hello ${n}, Your table ${t} is ready at Ram Kishan's!`, '_blank');
+            window.open(`https://wa.me/${ph}?text=${encodeURIComponent(`Hello ${n}, Your table ${t} is ready at ${window.SHOP?.name || "Ram Kishan's"}!`)}`, '_blank');
         };
 
     </script>

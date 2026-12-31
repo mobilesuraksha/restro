@@ -54,7 +54,7 @@ function render(keepFocus){
 }
 function csv(){
  if(!last||!last.totals.lines)return;
- const q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['Date','Department','Category','Item','Qty','Unit','Orders','Pehla time']];
+ const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',rows=[['Date','Department','Category','Item','Qty','Unit','Orders','Pehla time']];
  last.days.forEach(d=>d.rows.forEach(x=>rows.push([d.day,x.sec,x.cat,x.name,fmtQty(x.qty),x.unit,x.orders,tm(x.first)])));
  const b=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
  a.href=URL.createObjectURL(b);a.download='report-'+dayKey(Date.now())+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);

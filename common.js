@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, runTransaction } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
 import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
 export const ADMIN_EMAIL = 'rishabhsisodiya86@gmail.com';
 const firebaseConfig = { apiKey: "AIzaSyDOSOk-yzUfih7rUlCtuskN5Xa1rfxbBhQ", authDomain: "restaurant-waiting.firebaseapp.com", projectId: "restaurant-waiting", storageBucket: "restaurant-waiting.firebasestorage.app", messagingSenderId: "119262626333", appId: "1:119262626333:web:e51d2685a1b0918b103cf4", measurementId: "G-6HZFX3BW0J" };
@@ -49,7 +49,7 @@ export const slabFor = (s, d) => (s.slabs || []).filter(x => x.on).sort((a, b) =
 export const maxSlab = s => Math.max(0, ...(s.slabs || []).filter(x => x.on).map(x => x.km));
 export function applyBrand(p) { const n = document.getElementById('brandName'), l = document.getElementById('brandLogo'); if (n) n.textContent = p.name; if (l && p.logo) { l.src = p.logo; l.classList.remove('hidden'); } document.title = p.name; }
 export function compressImage(file, max = 500, q = .72) { return new Promise((res, rej) => { const r = new FileReader(); r.onerror = rej; r.onload = () => { const i = new Image(); i.onerror = rej; i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', q)); }; i.src = r.result; }; r.readAsDataURL(file); }); }
-export const mapLink = (a, b) => `https://www.google.com/maps?q=${a},${b}`;
+export const mapLink = (a, b) => `https://www.google.com/maps?q=${encodeURIComponent(a)},${encodeURIComponent(b)}`;
 
 // ---- Staff roles: admin (sab) ya staff (Admin -> Users me di gayi permissions) ----
 export const PERMS = { queue: 'Queue & Tables', orders: 'Orders', menu: 'Menu / Products', reports: 'Reports' };
@@ -59,4 +59,21 @@ export async function getRole(u) {
   if (em === ADMIN_EMAIL.toLowerCase()) return { admin: true, name: 'Admin', perms: { queue: true, orders: true, menu: true, reports: true } };
   try { const s = await getDoc(doc(db, 'staff', em)); if (s.exists() && s.data().active !== false) return { admin: false, name: s.data().name || em, perms: s.data().perms || {} }; } catch (e) {}
   return null;
+}
+
+// ---- Unique number: counter + document ek hi transaction me ----
+export async function addNumbered(col, kind, field, data) {
+  const c = doc(db, 'counters', kind), ref = doc(collection(db, col));
+  for (let i = 0; ; i++) {
+    try {
+      return await runTransaction(db, async t => { const s = await t.get(c), n = s.exists() ? s.data().n + 1 : (kind === 'orders' ? 10001 : 1001); t.set(c, { n }); t.set(ref, { ...data, [field]: n }); return n; });
+    } catch (e) { if (i >= 3 || e.code !== 'permission-denied') throw e; await new Promise(r => setTimeout(r, 300 * (i + 1))); }
+  }
+}
+
+// Location mil jaane tak: permission ON hote hi ya app par wapas aate hi dobara koshish
+export function autoRetry(need, fn) {
+  const go = () => { if (document.visibilityState === 'visible' && need()) fn(); };
+  document.addEventListener('visibilitychange', go);
+  navigator.permissions?.query({ name: 'geolocation' }).then(p => { p.onchange = go; }).catch(() => {});
 }

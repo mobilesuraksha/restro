@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Profile | Ram Kishan's</title>
+<link rel="manifest" href="manifest_user.json"><meta name="theme-color" content="#ea580c">
+<script src="https://cdn.tailwindcss.com"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<script type="module" src="brand.js"></script></head>
+<body class="bg-orange-50 min-h-screen p-4"><main class="max-w-md mx-auto space-y-4">
+<div class="bg-gradient-to-br from-orange-600 to-red-600 text-white rounded-3xl p-6 text-center shadow-xl"><p class="font-extrabold">Ram Kishan's</p><img id="pic" alt="" referrerpolicy="no-referrer" class="w-24 h-24 rounded-full mx-auto mt-4 bg-white/30 ring-4 ring-white/40"><h1 id="nm" class="text-2xl font-black mt-3">…</h1><p id="em" class="text-sm break-all"></p></div>
+<div class="bg-white rounded-2xl p-4 shadow"><label class="text-xs font-bold text-slate-500">Mera mobile number (is phone me save hoga)</label><div class="flex gap-2 mt-2"><input id="ph" type="tel" maxlength="10" class="flex-1 min-w-0 border rounded-xl p-3"><button id="save" class="bg-slate-900 text-white rounded-xl px-4 font-bold">Save</button></div></div>
+<nav class="grid grid-cols-2 gap-3 font-bold text-center">
+<a href="mobile.html" class="bg-white rounded-2xl p-5 shadow"><i class="fas fa-receipt text-2xl text-orange-600 block mb-2"></i>Mere Orders</a>
+<a href="order.html" class="bg-white rounded-2xl p-5 shadow"><i class="fas fa-bag-shopping text-2xl text-orange-600 block mb-2"></i>Order Karein</a>
+<a href="entry.html" class="bg-white rounded-2xl p-5 shadow"><i class="fas fa-chair text-2xl text-orange-600 block mb-2"></i>Table Book</a>
+<a href="index.html" class="bg-white rounded-2xl p-5 shadow"><i class="fas fa-house text-2xl text-orange-600 block mb-2"></i>Home</a></nav>
+<button id="out" class="w-full text-red-600 font-bold py-3">Logout</button></main>
+<script type="module">
+import{auth,userReady}from'./common.js';
+import{signOut}from'https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js';
+const $=id=>document.getElementById(id),u=await userReady();
+if(!u)location.replace('index.html');else{
+ $('nm').textContent=u.displayName||'Guest';$('em').textContent=u.email;if(u.photoURL)$('pic').src=u.photoURL;
+ const k='rk_phone_'+u.uid;try{$('ph').value=localStorage.getItem(k)||''}catch(e){}
+ $('save').onclick=()=>{const v=$('ph').value.replace(/\D/g,'');if(v.length!==10)return alert('10 digit number likhein');try{localStorage.setItem(k,v);$('save').textContent='✔'}catch(e){alert('Save nahi hua')}};
+ $('out').onclick=async()=>{await signOut(auth);location.replace('index.html')}}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
